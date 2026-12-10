@@ -31,6 +31,13 @@ boot loader did not write (the camera still runs OpenLSC, or another firmware). 
 button. CONFIG is not restored: the owner sets the camera up again in the original app. The card writes any indoor
 camera it is put in at power-on, without asking. The install card no longer offers a way back to stock on its page.
 
+**Updating OpenLSC (indoor).** The **update card** (`build-card.py --update-only --indoor-stock APP.bin`, or
+`make-card.sh update BACKUP_DIR`, which builds the firmware from the backup first) uses the same boot loader path for
+an OpenLSC image: `usr.sqsh4` is the image, `ht_recover_fw.conf` has a new `u...` version per build. The card carries
+nothing else (SETUP.txt and the manifest): no hook, no maintenance flag, no setup page, no `flash_tool`, so the camera
+boots straight into the new image with CONFIG untouched. It is for a camera that already runs OpenLSC; it writes any
+indoor camera it is put in, like the restore card.
+
 | | Indoor (LSC 3215672.3 and .2, AV130) | Solar (LSC 3225730, AV100) |
 |---|---|---|
 | Stock hook | `_ht_ap_mode.conf` + `hostapd` (service.sh / wifi_driver.sh ap) | `test_shell/go` (check_test_shell.sh) |
@@ -47,6 +54,7 @@ Owners build every card with one command, all steps in containers (podman or doc
     installer/make-card.sh backup                 # installer/out/openlsc-backup-card.img.xz (+ .sha256)
     installer/make-card.sh install BACKUP_DIR     # checks the backup, builds the firmware, setupd, hostapd and the card
     installer/make-card.sh restore BACKUP_DIR     # restore card: the backup's APP, written back by the boot loader
+    installer/make-card.sh update BACKUP_DIR      # update card: OpenLSC built from the backup, written by the boot loader
 
 It builds the `openlsc-dev` image from `tools/ci/dev.Containerfile` when it is missing, builds the firmware inside the
 container (the unpacked stock APP never lands on the host disk), rebuilds setupd and hostapd only when they are missing
@@ -60,6 +68,7 @@ or older than their sources, and prints the card file, its SHA-256 and the setup
     python3 -I installer/build-card.py --image --indoor-only --indoor-stock INDOOR-APP.bin   # indoor camera only (no solar build needed)
     python3 -I installer/build-card.py --image --backup-only --out installer/out/backup.img.xz   # backup card
     python3 -I installer/build-card.py --image --restore-only BACKUP_DIR --out installer/out/restore.img.xz   # restore card
+    python3 -I installer/build-card.py --image --update-only --indoor-stock INDOOR-APP.bin --out installer/out/update.img.xz   # update card
 
 `CONTAINER=docker` selects docker for the two container builds. The card build needs mtools for `--image`.
 
@@ -72,10 +81,11 @@ the host and for ARM (under qemu-arm). It mounts the whole repository, since set
 `firmware/core/http_srv.c` and `firmware/common/time32_shim.c` and the script tests read the solar image's main.sh.
 
 The build prints the setup network's name and passphrase (also in SETUP.txt on the card). `--out` names the image file.
-Every card says what it is in `installer/payload/indoor/facts` (`CARD=install|backup|restore`); `indoor-start.sh` reads it
+Every card with the setup page says what it is in `installer/payload/indoor/facts` (`CARD=install|backup|restore`); `indoor-start.sh` reads it
 (`lib.sh` `indoor_facts`), and setupd refuses an install when the card put no `install.sh` in place. A restore card's
 facts also hold `RESTORE_MD5`, `RESTORE_MAC` and `RECOVER_VERSION` (the version in `ht_recover_fw.conf`).
-`tests/installer_card_test.sh` checks the restore card's two boot loader files field by field.
+`tests/installer_card_test.sh` checks the restore and update cards' two boot loader files field by field, and that the
+update card carries nothing that runs on the camera (no facts, no hook).
 `--indoor-stock` accepts the .3 and the .2 stock APP (both digests pinned). Inputs default to this
 repository's build outputs: the indoor image from `firmware/board/av130/build_firmware.sh`, `firmware/core/flash_tool`,
 the solar image from `firmware/board/av100/compose.py` (`build/av100/app2-candidate/`) and `dist/aux/{hbfeed,osl}`
@@ -125,6 +135,9 @@ Not offered (yet): the camera relay identity (it goes onto the card as `openlsc/
   does, after the firmware has started. The UART repair in
   [flash and restore](../docs/manual/flash-and-restore.md#recovery-when-the-app-is-bad-no-network-no-shell) stays the
   fallback.
+- Indoor update card: cards with the same two files, made by hand, wrote OpenLSC on a 3215672.3 twice (2026-12-10:
+  over OpenLSC, and over the original firmware the restore card had just written); CONFIG was kept both times. A card
+  built by `make-card.sh update` has not been in a camera yet.
 - The earlier restore that wrote APP and CONFIG from the running OpenLSC (removed) worked once and hung once on the same
   camera, leaving its APP half-written. That is why nothing on the cards writes the original firmware from Linux any
   more.

@@ -98,6 +98,9 @@ check "install without a folder: status 2, says so" bash -c "[ $RC = 2 ] && grep
 mc u4 restore "$BK" --i-understand-untested
 check "restore takes no --i-understand-untested" test "$RC" = 2
 check "  no engine call on a usage error" bash -c "[ ! -s '$FAKE_LOG' ]"
+mc u5 update
+check "update without a folder: status 2, says so" bash -c "[ $RC = 2 ] && grep -q 'needs the backup folder' '$W/u5.out'"
+check "  usage lists the update card" grep -q 'make-card.sh update BACKUP_FOLDER' "$W/u5.out"
 
 echo "== backup folder checks (before any build)"
 mc b1 install "$W/nothere"
@@ -184,6 +187,21 @@ check "  says: original firmware only, do not publish, writes any indoor camera,
 cp -a "$BK" "$W/backups/renamed"; rm "$W/backups/renamed/INFO.txt"
 mc r2 restore "$W/backups/renamed"
 check "restore: renamed folder without INFO.txt: status 4" bash -c "[ $RC = 4 ] && grep -q 'cannot tell which camera' '$W/r2.out'"
+
+echo "== update card"
+mc p1 update "$BK"
+check "update: status 0" test "$RC" = 0 || cat "$W/p1.out"
+check "  firmware built from the backup like the install card" bash -c "grep -q \"make -C firmware/core -j4 ak_rtsp flash_tool .*build_firmware.sh --backup-dir '/bk/indoor-0200005e1002'\" '$FAKE_LOG'"
+check "  card: --update-only --indoor-stock BACKUP/mtd7-APP.bin --indoor-build installer/out/fw" bash -c "grep -q \"openlsc-update-card.img.xz' --update-only --indoor-stock '/bk/indoor-0200005e1002/mtd7-APP.bin' --indoor-build /src/installer/out/fw\" '$FAKE_LOG'"
+check "  the firmware built from the backup and the copy of the backup are removed afterwards" bash -c "[ ! -e '$R/installer/out/fw' ] && [ ! -e '$R/installer/out/.backup' ]"
+p1_says() { has p1 'file:        installer/out/openlsc-update-card.img.xz' && has p1 'never share it' && has p1 'already runs OpenLSC' && has p1 'ANY indoor camera' && has p1 'works once' && ! has p1 'setup Wi-Fi:'; }
+check "  says: never share, OpenLSC cameras only, any camera, works once; no setup Wi-Fi" p1_says
+mc p2 update "$W/backups/uart"
+check "update from a UART backup: uses mtdblock7.bin" bash -c "[ $RC = 0 ] && grep -q -- \"--update-only --indoor-stock '/bk/uart/mtdblock7.bin'\" '$FAKE_LOG'"
+mc p3 update "$BK" --i-understand-untested
+check "update takes --i-understand-untested" test "$RC" = 0
+FAKE_FAIL_FW=1 mc p4 update "$BK"
+check "update: firmware build fails: status 5, no card left" bash -c "[ $RC = 5 ] && [ ! -e '$R/installer/out/openlsc-update-card.img.xz' ]"
 
 echo "== docker"
 CONTAINER=docker mc d1 backup

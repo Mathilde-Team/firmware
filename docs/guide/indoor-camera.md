@@ -212,6 +212,37 @@ back by itself and says so. The camera does not restart after a stop: power it o
 
 Never forward the camera's ports to the internet.
 
+## Updating OpenLSC
+
+To put a newer OpenLSC on a camera that already runs it, use an update card. Like the restore card below, it uses the
+camera's boot loader: at power-on, before anything else starts, it writes the new firmware (APP) from the card. Your
+settings (Wi-Fi, name, stream login, MQTT) stay on the camera, so it comes back on your network as before.
+
+> **The card writes any indoor camera it is put in**, at power-on, without asking. Use it only in the camera the
+> backup came from, and only while that camera runs OpenLSC. A camera with its original firmware needs the install
+> card instead (step 2): it also makes the backup and sets Wi-Fi and the passwords.
+
+1. Download the newer OpenLSC as in [the one-time setup](#3-download-openlsc), then make the card with the same backup
+   folder as in step 2 (drag it in after the space):
+
+       installer/make-card.sh update
+
+   It builds OpenLSC from your backup as in step 2 and ends with `installer/out/openlsc-update-card.img.xz`. This card
+   has no setup Wi-Fi.
+2. Write it to the microSD card. It holds a firmware built from your camera's own files: do not share it.
+3. Power the camera off, insert the card, power it on.
+4. Keep it powered for 3 minutes. The first minute is the write: **do not unplug it then**. Then OpenLSC starts and
+   joins your Wi-Fi.
+5. Check that the camera is back, for example the video in VLC or Home Assistant.
+6. Power the camera off, take the card out, power it on.
+
+The card works **once** (the firmware deletes the card's recovery file at boot); for the next update, make a new card.
+If the camera does not come back, power it off and on once more with the card in. If it still does not come back, use
+the restore card below, then install again.
+
+How sure is this? On the test camera (a 3215672.3), cards with the same two files, made by hand, wrote OpenLSC twice
+and the settings stayed. A card made by `make-card.sh update` has not been in a camera yet.
+
 ## Going back to the original firmware
 
 The restore card puts the original firmware back onto **the camera the backup came from**. There is no page to press:

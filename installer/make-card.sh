@@ -6,16 +6,19 @@
 #   installer/make-card.sh backup                 backup card   -> installer/out/openlsc-backup-card.img.xz (+ .sha256)
 #   installer/make-card.sh install BACKUP_DIR     install card  -> installer/out/openlsc-install-card.img.xz
 #   installer/make-card.sh restore BACKUP_DIR     restore card  -> installer/out/openlsc-restore-card.img.xz
+#   installer/make-card.sh update BACKUP_DIR      update card   -> installer/out/openlsc-update-card.img.xz
 #
 # BACKUP_DIR is the folder the backup card wrote (backup/indoor-<mac>/ on the card, copied to the computer). install
 # also takes a UART backup (mtdblock0.bin ... mtdblock7.bin); restore needs the card's backup (MD5SUMS, the MAC).
 # The restore card holds the camera's original firmware (APP) only, which the camera's boot loader writes back at
 # power-on (docs/manual/flash-and-restore.md); the backup folder itself is not put on the card.
+# The update card is built like the install card (the firmware from the backup), but carries only that image for the
+# same boot loader path: for a camera that already runs OpenLSC, settings kept, no setup page.
 # install checks the backup, builds the firmware from it (tools/build/bootstrap.sh when needed, make,
 # firmware/board/av130/build_firmware.sh), the installer programs when missing or older than their sources
 # (installer/dev/container-build.sh, installer/hostapd/build.sh), then the card (installer/build-card.py).
 #
-# Options:  --i-understand-untested   install: build for a stock firmware OpenLSC is not validated on (the .2)
+# Options:  --i-understand-untested   install, update: build for a stock firmware OpenLSC is not validated on (the .2)
 # Environment:
 #   CONTAINER            podman or docker (default: podman when installed, else docker)
 #   OPENLSC_DEV_IMAGE    the build image (default openlsc-dev, built from tools/ci/dev.Containerfile when missing)
@@ -42,6 +45,7 @@ usage() {
   say "usage: installer/make-card.sh backup" >&2
   say "       installer/make-card.sh install BACKUP_FOLDER [--i-understand-untested]" >&2
   say "       installer/make-card.sh restore BACKUP_FOLDER" >&2
+  say "       installer/make-card.sh update BACKUP_FOLDER [--i-understand-untested]" >&2
   say "Guide: docs/guide/indoor-camera.md" >&2
   exit 2
 }
@@ -52,12 +56,12 @@ KIND=$1; shift
 BACKUP=; UNTESTED=
 case $KIND in
   backup) [ $# -eq 0 ] || usage ;;
-  install | restore)
+  install | restore | update)
     [ $# -ge 1 ] || { say "make-card.sh $KIND needs the backup folder." >&2; usage; }
     BACKUP=$1; shift
     while [ $# -gt 0 ]; do
       case $1 in
-        --i-understand-untested) [ "$KIND" = install ] || usage; UNTESTED=--i-understand-untested ;;
+        --i-understand-untested) [ "$KIND" != restore ] || usage; UNTESTED=--i-understand-untested ;;
         *) usage ;;
       esac
       shift
@@ -107,7 +111,7 @@ if [ -n "$BACKUP" ]; then
   [ -n "$gen" ] || fail 4 "the backup's firmware (APP) is not the original firmware of a supported camera." \
     "OpenLSC knows the LSC 3215672.3 (6.2802.78.158) and .2 (6.2802.61.133). Was the backup made on the original" \
     "firmware? A backup made after OpenLSC was installed cannot be used here."
-  if [ "$KIND" = install ] && [ "$gen" = 2 ] && [ -z "$UNTESTED" ]; then
+  if [ "$KIND" != restore ] && [ "$gen" = 2 ] && [ -z "$UNTESTED" ]; then
     fail 4 "this is the LSC 3215672.2: OpenLSC has not been tested on it yet." \
       "If you accept that risk, run the same command again with --i-understand-untested at the end."
   fi
@@ -209,10 +213,11 @@ if outdated "$OUT/hostapd" "$HERE/hostapd" "$REPO/firmware/common/time32_shim.c"
 fi
 BOOT='tools/build/bootstrap.sh && . tools/build/env.sh'
 case $KIND in
-  install)
+  install | update)
     step "Building OpenLSC from your backup (the first time downloads the toolchain)" firmware.log \
       dev "$BOOT && make -C firmware/core -j4 ak_rtsp flash_tool && rm -rf installer/out/fw && FW_DIR=/tmp/fw bash firmware/board/av130/build_firmware.sh --backup-dir '/bk/$BNAME' $UNTESTED && mkdir -p installer/out/fw && cp /tmp/fw/ak_rtsp_firmware_* /tmp/fw/build_report.txt installer/out/fw/"
-    CARDARGS="--indoor-only --indoor-stock '/bk/$BNAME/${APP##*/}' --indoor-build /src/installer/out/fw" ;;
+    CARDARGS="--indoor-only --indoor-stock '/bk/$BNAME/${APP##*/}' --indoor-build /src/installer/out/fw"
+    [ "$KIND" = install ] || CARDARGS="--update-only --indoor-stock '/bk/$BNAME/${APP##*/}' --indoor-build /src/installer/out/fw" ;;
   # restore: no firmware build and no flash_tool, the card only carries the backup's APP for the boot loader.
   restore) CARDARGS="--restore-only '/bk/$BNAME'" ;;
   backup) CARDARGS=--backup-only ;;
@@ -220,7 +225,7 @@ esac
 step "Building the card image" card.log dev "python3 -I installer/build-card.py --image --out '/src/installer/out/$CARD' $CARDARGS"
 [ -f "$OUT/$CARD" ] && [ -f "$OUT/$CARD.sha256" ] || fail 5 "the card build left no installer/out/$CARD." "See installer/out/logs/card.log."
 # The firmware built from the backup holds the original firmware's files: only the card keeps it.
-[ "$KIND" != install ] || rm -rf "$OUT/fw"
+case $KIND in install | update) rm -rf "$OUT/fw" ;; esac
 SSID=$(awk '/^setup network: / { print $3; exit }' "$LOGS/card.log")
 PASS=$(awk '/^setup network: / { print $5; exit }' "$LOGS/card.log")
 SUM=$(awk '{ print $1; exit }' "$OUT/$CARD.sha256")
@@ -229,9 +234,11 @@ say ""
 say "Done. The card image is ready:"
 say "  file:        installer/out/$CARD"
 say "  SHA-256:     $SUM"
-say "  setup Wi-Fi: $SSID"
-say "  passphrase:  $PASS"
-say "(the Wi-Fi name and passphrase are also in SETUP.txt on the card)"
+if [ "$KIND" != update ]; then
+  say "  setup Wi-Fi: $SSID"
+  say "  passphrase:  $PASS"
+  say "(the Wi-Fi name and passphrase are also in SETUP.txt on the card)"
+fi
 case $KIND in
   restore)
     say "This card image holds your camera's original firmware and nothing personal (no settings, no Wi-Fi password)."
@@ -239,6 +246,11 @@ case $KIND in
     say "The card writes ANY indoor camera it is put in at power-on, without asking: use it only in the camera the"
     say "backup came from. It works once; run this command again for another try." ;;
   install) say "This card image holds a firmware built from your camera's own files: never share it." ;;
+  update)
+    say "This card image holds a firmware built from your camera's own files: never share it."
+    say "It is for a camera that already runs OpenLSC (its settings stay). At power-on it writes ANY indoor camera it"
+    say "is put in, without asking: use it only in the camera the backup came from. It works once; run this command"
+    say "again for another try. Steps: SETUP.txt on the card." ;;
 esac
 say ""
 say "Next: write this file to a microSD card with Raspberry Pi Imager or balenaEtcher."

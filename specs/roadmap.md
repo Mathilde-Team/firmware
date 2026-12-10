@@ -44,6 +44,7 @@ Never seen on a camera (see `docs/testing-status.md` and `docs/hardware-test-che
 | P1 | Video bitrate and GOP settings (frame rate is validated) |
 | P1 | MQTT end to end with a real broker and Home Assistant (host-tested only), and its RSS |
 | P1 | Stack-protector build boot test |
+| P2 | An update card as `make-card.sh update` builds it, in a camera (hand-made cards with the same two files wrote OpenLSC twice on a 3215672.3) |
 | P2 | Idle wakeups, idle CPU, power draw (the measurement table is empty); Wi-Fi power save experiment |
 
 ## 4. Security hardening
@@ -64,7 +65,6 @@ Never seen on a camera (see `docs/testing-status.md` and `docs/hardware-test-che
 | P2 | Mirror and flip | The ISP flip ioctl number is known; its payload and the sensor register sequence are not |
 | P2 | More than one RTSP viewer | One client at a time by design (go2rtc restreams) |
 | P1 | Camera web interface | Planned: HTTPS, an admin password, everyday settings, and uploading a signed update. Not built |
-| P2 | Update card | The boot loader's card recovery wrote an OpenLSC image over a running OpenLSC on a 3215672.3 and kept the settings (card made by hand); `make-card.sh` has no kind that builds such a card |
 | P2 | Snapshot (JPEG) | Planned; no JPEG path yet |
 | P2 | Person detection on the indoor camera | The indoor camera has an NPU (`/dev/npu`, the vendor's human-detection model) and person detection on it has worked in a predecessor firmware; OpenLSC has no indoor NPU helper yet (only `firmware/aux/npu-av100`) |
 | P2 | Solar power profiles | Planned; today the solar camera reads `autosleep`, `awake_s` and `event_s` from its power settings |

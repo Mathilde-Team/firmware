@@ -12,6 +12,8 @@ digests below before it is staged, and listed with its SHA-256 in installer/MANI
                                                           nothing else (no image, no stock APP needed, writes nothing)
   build-card.py --image --restore-only BACKUP_DIR         restore card: the camera's boot loader writes the original
                                                           firmware (APP only) from this card at power-on
+  build-card.py --image --update-only --indoor-stock APP.bin   update card: the boot loader writes the OpenLSC image
+                                                          (APP only) at power-on; for a camera that runs OpenLSC
 
 Inputs (each can be given explicitly; the defaults are this repository's build outputs):
   indoor image      the newest ak_rtsp_firmware_*.squashfs in --indoor-build (firmware/board/av130/build_firmware.sh)
@@ -23,7 +25,8 @@ The indoor camera's stock APP comes only from --indoor-stock, a dump of the owne
 pinned digest of the stock firmware and is not put on the card (only its digest is).
 
 The setup access point gets a fresh random passphrase per build, written to SETUP.txt on the card.
-Every card says what it is in installer/payload/indoor/facts (CARD=install|backup|restore); indoor-start.sh reads it.
+Every card with the setup page says what it is in installer/payload/indoor/facts (CARD=install|backup|restore);
+indoor-start.sh reads it. The update card has no setup page and no facts: only the boot loader reads it (below).
 The restore card uses the boot loader's own card recovery (docs/manual/flash-and-restore.md): at power-on, before
 anything in the flash runs, U-Boot reads ht_recover_fw.conf from the card root and writes the file it names over the
 APP partition. The card root gets usr.sqsh4 (BACKUP_DIR/mtd7-APP.bin) and ht_recover_fw.conf (type 100 = APP only, a
@@ -31,6 +34,9 @@ new version on every build so that a remade card is never skipped as "same versi
 here (complete, of an indoor camera whose MAC is known, APP one of the pinned stock digests) and is NOT copied to the
 card: no CONFIG, no Wi-Fi password, no keys. The card also carries the setup page, which only reads the flash after
 the write and says whether it matches (RESTORE_MD5 in the facts); nothing on the card writes the flash from Linux.
+The update card uses the same boot loader path for an OpenLSC image (built from the owner's own stock APP, which is
+checked like an install card's): usr.sqsh4 + ht_recover_fw.conf (version u...) and SETUP.txt, nothing else. No hook
+runs, so the camera boots straight into the new image with its settings (CONFIG) untouched.
 The backup card is for the indoor camera only: the solar camera's card path needs hbfeed and osl (a firmware build) and its
 access point is not proven on hardware, so the backup card carries no solar hook and that camera ignores it.
 """
@@ -101,7 +107,8 @@ def stock_facts():
             "".join(f"STOCK_{m}={label}\n" for _, m, label in INDOOR_STOCKS))
 
 
-def stage_indoor_install(args, inst):
+def indoor_image(args):
+    """The newest indoor image in --indoor-build, checked (5242880 bytes, its .sha256 when there is one)."""
     images = sorted(Path(args.indoor_build).glob("ak_rtsp_firmware_*.squashfs"))
     if not images:
         sys.exit(f"no ak_rtsp_firmware_*.squashfs in {args.indoor_build}")
@@ -111,14 +118,24 @@ def stage_indoor_install(args, inst):
     side = indoor_img.with_name(indoor_img.name + ".sha256")
     if side.is_file() and side.read_text().split()[0] != sha256(indoor_img):
         sys.exit(f"{indoor_img} does not match its .sha256")
-    shutil.copyfile(indoor_img, inst / "payload/indoor/app.squashfs")
-    shutil.copyfile(need(args.flash_tool, "flash_tool (make -C firmware/core flash_tool)"), inst / "payload/indoor/flash_tool")
+    return indoor_img
+
+
+def check_indoor_stock(args):
+    """The owner's stock APP (--indoor-stock) the image was built from: one of the pinned digests."""
     stock_app = need(args.indoor_stock, "the indoor camera's stock APP dump (--indoor-stock)")
     if sha256(stock_app) not in [s for s, _, _ in INDOOR_STOCKS]:
         sys.exit(f"{stock_app} is not a known stock APP (LSC 3215672.3 or .2)")
     if args.indoor2_stock and Path(args.indoor2_stock).is_file():
         if sha256(args.indoor2_stock) != INDOOR2_STOCK_APP_SHA256 or md5(args.indoor2_stock) != INDOOR2_STOCK_APP_MD5:
             sys.exit(f"{args.indoor2_stock} is not the known LSC 3215672.2 stock APP")
+
+
+def stage_indoor_install(args, inst):
+    indoor_img = indoor_image(args)
+    check_indoor_stock(args)
+    shutil.copyfile(indoor_img, inst / "payload/indoor/app.squashfs")
+    shutil.copyfile(need(args.flash_tool, "flash_tool (make -C firmware/core flash_tool)"), inst / "payload/indoor/flash_tool")
     (inst / "payload/indoor/facts").write_text(
         "CARD=install\n" + stock_facts() +
         f"IMAGE_MD5={md5(indoor_img)}\n"
@@ -220,6 +237,25 @@ def setup_text(kind, ssid, passphrase, port, solar, extra=""):
                 "If the camera does not start: make the card again and retry. If that does not help, the camera needs the\n"
                 "UART route: docs/manual/flash-and-restore.md.\n\n"
                 "This card holds the vendor's firmware from your camera: do not publish it. Logs: installer/log/.\n")
+    if kind == "update":
+        return ("OpenLSC update card (indoor camera LSC 3215672)\n"
+                "================================================\n\n"
+                f"This card writes OpenLSC ({extra}) onto an indoor camera that already runs OpenLSC.\n"
+                "The camera's boot loader does it at power-on: it reads the new firmware (usr.sqsh4) from this card and\n"
+                "writes it over the firmware part (APP) of the flash. The settings (CONFIG: Wi-Fi, camera name, stream\n"
+                "password, MQTT) are not touched: the camera comes back on its network as before.\n\n"
+                "1. Power the camera off, insert this card, power the camera on.\n"
+                "2. Keep it powered for 3 minutes. The first minute is the write: do not cut the power then.\n"
+                "3. Check that the camera is back (video, Home Assistant, or  GET fw.version  on port 8091).\n"
+                "4. Power the camera off, take the card out, power it on.\n\n"
+                "WARNING: this card writes whatever indoor camera it is put in at power-on, without asking. Use it only in\n"
+                "the camera whose backup it was built from, and only while that camera runs OpenLSC: a camera with the\n"
+                "original firmware needs the install card (it makes the backup and sets Wi-Fi and the passwords).\n"
+                "The card works once: the firmware deletes ht_recover_fw.conf at boot. For another try, make the card again\n"
+                "(installer/make-card.sh update) and write it to the card again.\n"
+                "If the camera does not come back: power it off and on once more with the card in. If it still does not\n"
+                "come back, the restore card puts the original firmware back: docs/manual/flash-and-restore.md.\n\n"
+                "This card holds a firmware built from your camera's own files: never share it.\n")
     if kind == "backup":
         return ("OpenLSC backup card (indoor camera LSC 3215672)\n"
                 "================================================\n\n"
@@ -241,7 +277,32 @@ def setup_text(kind, ssid, passphrase, port, solar, extra=""):
             "Keep backup/ safe: it is the only copy of this camera's original flash.\n")
 
 
+def stage_update(args, work):
+    """Update card: only the boot loader's card recovery files (usr.sqsh4 = the OpenLSC image, ht_recover_fw.conf with
+    a new u... version), SETUP.txt and the manifest. No hook, no setup page, no flash_tool: nothing on the card runs on
+    the camera, and the firmware that starts after the write is the new one with its settings untouched."""
+    st = work / "stage"
+    (st / "installer").mkdir(parents=True)
+    indoor_img = indoor_image(args)
+    check_indoor_stock(args)
+    shutil.copyfile(indoor_img, st / "usr.sqsh4")
+    version = "u" + secrets.token_hex(5)
+    (st / "ht_recover_fw.conf").write_bytes(recover_conf(version, (st / "usr.sqsh4").stat().st_size))
+    extra = f"{indoor_img.name}, recovery version {version}"
+    (st / "SETUP.txt").write_text(setup_text("update", None, None, args.port, False, extra))
+    lines = ["Camera update card", f"indoor image: {indoor_img.name} (as usr.sqsh4, md5 {md5(st / 'usr.sqsh4')})",
+             f"recovery version: {version}", "SHA-256:"]
+    for p in sorted(st.rglob("*")):
+        if p.is_file() and p.name != "MANIFEST.txt":
+            lines.append(f"{sha256(p)}  {p.relative_to(st)}")
+    (st / "installer/MANIFEST.txt").write_text("\n".join(lines) + "\n")
+    assert not list(st.glob("*.bin")), "a *.bin at the card root would be flashed by the indoor stock tf_update.sh"
+    return st, None, None, extra
+
+
 def stage(args, work):
+    if args.update_only:
+        return stage_update(args, work)
     kind = "backup" if args.backup_only else "restore" if args.restore_only else "install"
     solar = kind == "install" and not args.indoor_only
     st = work / "stage"
@@ -364,6 +425,9 @@ def main():
                       help="restore card for one indoor camera, made from this backup folder (backup/indoor-<mac>/ from an "
                            "installer or backup card): the boot loader writes its APP back at power-on (APP only; the "
                            "backup folder itself is not put on the card)")
+    kind.add_argument("--update-only", action="store_true",
+                      help="update card for an indoor camera that runs OpenLSC: the boot loader writes the image (from "
+                           "--indoor-build, built from --indoor-stock) at power-on; no hook, no setup page, settings kept")
     ap.add_argument("--indoor-only", action="store_true", help="leave the solar camera's hook and payload out")
     ap.add_argument("--ssid", help="setup network name (default camera-setup-XXXX)")
     ap.add_argument("--port", type=int, default=80, help="setupd port on the solar camera (default 80)")
@@ -384,7 +448,7 @@ def main():
     ap.add_argument("--osl", default=REPO / "dist/aux/osl", help="osl for the solar camera (firmware/aux/build.sh)")
     args = ap.parse_args()
     if not args.backup_only and not args.restore_only and not args.indoor_stock:
-        ap.error("--indoor-stock is needed for an install card (or build a --backup-only or --restore-only card)")
+        ap.error("--indoor-stock is needed for an install or update card (or build a --backup-only or --restore-only card)")
     if (args.backup_only or args.restore_only) and args.indoor_stock:
         ap.error("--backup-only and --restore-only take no --indoor-stock: those cards carry no image")
     with tempfile.TemporaryDirectory() as tmp:
@@ -397,10 +461,14 @@ def main():
         else:
             copy_to_dir(st, args.dir)
             print(f"card ready at {args.dir}")
-    print(f"setup network: {ssid}  password: {passphrase}")
+    if ssid:
+        print(f"setup network: {ssid}  password: {passphrase}")
     if args.restore_only:
         print(f"restore card for {extra}. At power-on it writes the original firmware into ANY indoor camera it is put "
               "in: use it only in that camera. It holds the vendor's firmware: do not publish it.")
+    if args.update_only:
+        print(f"update card ({extra}). At power-on it writes this OpenLSC image into ANY indoor camera it is put in: use "
+              "it only in the camera it was built for, while that camera runs OpenLSC. Never share it.")
 
 
 if __name__ == "__main__":

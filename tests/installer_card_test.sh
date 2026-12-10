@@ -149,6 +149,34 @@ refused "restore: 7 partitions refused" "8 partitions" "$W/bk/seven"
 mkdir "$W/r3"
 if bc --dir "$W/r3" --restore-only "$W/bk/indoor-0200005e1002" --indoor-stock "$W/in/stock.bin" "${RS[@]}" >"$W/r3.log" 2>&1; then ko "--restore-only with --indoor-stock refused"; else ok "--restore-only with --indoor-stock refused"; fi
 
+echo "== update card"
+mkdir "$W/up1"
+# An update card needs no flash_tool, setupd or hostapd: none of them exists here, and it still builds.
+UP=(--flash-tool "$W/in/no-flash_tool" --setupd "$W/in/no-setupd" --hostapd "$W/in/no-hostapd")
+check "--update-only builds (without flash_tool, setupd, hostapd)" bc --dir "$W/up1" --update-only --indoor-stock "$W/in/stock.bin" --indoor-build "$W/in/fw" "${UP[@]}"
+conf_fields "$W/up1/ht_recover_fw.conf" >"$W/r1.conf" 2>&1 || true
+UV=$(cf version)
+check "  ht_recover_fw.conf: 80 bytes, HT_FW, type 100, sizes 0/0/5242880, check 0" bash -c "[ '$(cf len)' = 80 ] && [ '$(cf magic)' = HT_FW ] && [ '$(cf type)' = 100 ] && [ '$(cf kernel)' = 0 ] && [ '$(cf rootfs)' = 0 ] && [ '$(cf usrfs)' = 5242880 ] && [ '$(cf check)' = 0 ]"
+check "  version u + 10 hex digits, NUL padded" bash -c "echo '$UV' | grep -Eqx 'u[0-9a-f]{10}' && [ '$(cf verpad)' = 1 ]"
+check "  usr.sqsh4 is the image, byte for byte" cmp -s "$W/in/fw/ak_rtsp_firmware_20260101_000000.squashfs" "$W/up1/usr.sqsh4"
+check "  nothing that runs on the camera: no hooks, no maintenance flag, no setup page, no flash_tool, no facts" bash -c "[ -z \"\$(find '$W/up1' -name hostapd -o -name '_ht_ap_mode.conf' -o -name '*_MAINTENANCE' -o -name setupd -o -name 'flash_tool*' -o -name facts -o -name '*.sh' -o -name test_shell)\" ]"
+check "  exactly: ht_recover_fw.conf, usr.sqsh4, SETUP.txt, installer/MANIFEST.txt" bash -c "[ \"\$(cd '$W/up1' && find . -type f | sort | tr '\n' ' ')\" = './SETUP.txt ./ht_recover_fw.conf ./installer/MANIFEST.txt ./usr.sqsh4 ' ]"
+check "  the stock APP itself is not on the card" bash -c "! find '$W/up1' -type f -exec cmp -s '$W/in/stock.bin' {} \\; -print | grep -q ."
+check "  SETUP.txt: OpenLSC only, settings kept, any camera, works once, restore card, never share" bash -c "grep -q 'already runs OpenLSC' '$W/up1/SETUP.txt' && grep -q 'are not touched' '$W/up1/SETUP.txt' && grep -q 'whatever indoor camera' '$W/up1/SETUP.txt' && grep -q 'works once' '$W/up1/SETUP.txt' && grep -q 'flash-and-restore.md' '$W/up1/SETUP.txt' && grep -q 'never share it' '$W/up1/SETUP.txt' && grep -q '$UV' '$W/up1/SETUP.txt'"
+check "  MANIFEST: the image's md5, the version, every file" bash -c "grep -q \"md5 \$(md5sum '$W/up1/usr.sqsh4' | cut -d' ' -f1)\" '$W/up1/installer/MANIFEST.txt' && grep -q '$UV' '$W/up1/installer/MANIFEST.txt' && [ \"\$(grep -c '^[0-9a-f]\{64\}  ' '$W/up1/installer/MANIFEST.txt')\" = 3 ]"
+mkdir "$W/up2"
+check "a second update card builds" bc --dir "$W/up2" --update-only --indoor-stock "$W/in/stock.bin" --indoor-build "$W/in/fw" "${UP[@]}"
+check "  with another version, the same image" bash -c "! cmp -s '$W/up1/ht_recover_fw.conf' '$W/up2/ht_recover_fw.conf' && cmp -s '$W/up1/usr.sqsh4' '$W/up2/usr.sqsh4'"
+mkdir "$W/up3"
+if bc --dir "$W/up3" --update-only --indoor-stock "$W/in/other.bin" --indoor-build "$W/in/fw" "${UP[@]}" >"$W/up3.log" 2>&1; then ko "update: an unknown stock APP is refused"; else ok "update: an unknown stock APP is refused"; fi
+check "  message: not a known stock APP, nothing written" bash -c "grep -q 'not a known stock APP' '$W/up3.log' && [ -z \"\$(ls -A '$W/up3')\" ]"
+mkdir "$W/up4"
+if bc --dir "$W/up4" --update-only --indoor-build "$W/in/fw" "${UP[@]}" >"$W/up4.log" 2>&1; then ko "update without --indoor-stock refused"; else ok "update without --indoor-stock refused"; fi
+mkdir -p "$W/in/short" "$W/up5"; head -c 5000000 /dev/urandom >"$W/in/short/ak_rtsp_firmware_20260101_000000.squashfs"
+if bc --dir "$W/up5" --update-only --indoor-stock "$W/in/stock.bin" --indoor-build "$W/in/short" "${UP[@]}" >"$W/up5.log" 2>&1; then ko "update: an image that is not 5242880 bytes is refused"; else ok "update: an image that is not 5242880 bytes is refused"; fi
+mkdir "$W/up6"
+if bc --dir "$W/up6" --update-only --restore-only "$W/bk/indoor-0200005e1002" --indoor-build "$W/in/fw" "${UP[@]}" >"$W/up6.log" 2>&1; then ko "--update-only with --restore-only refused"; else ok "--update-only with --restore-only refused"; fi
+
 echo "== card image"
 if command -v mformat >/dev/null 2>&1 && command -v mcopy >/dev/null 2>&1 && command -v xz >/dev/null 2>&1; then
     check "--image --out writes the image and its .sha256" bc --image --out "$W/out/backup.img.xz" --backup-only "${COMMON[@]}"
@@ -159,6 +187,10 @@ if command -v mformat >/dev/null 2>&1 && command -v mcopy >/dev/null 2>&1 && com
     xz -dc "$W/out/restore.img.xz" >"$W/out/restore.img"
     mcopy -i "$W/out/restore.img@@1048576" ::/ht_recover_fw.conf ::/usr.sqsh4 "$W/out/" 2>/dev/null || true
     check "  the FAT root holds ht_recover_fw.conf (80 bytes, under that exact name) and usr.sqsh4 (the backup's APP)" bash -c "mdir -i '$W/out/restore.img@@1048576' -b ::/ | grep -qx '::/ht_recover_fw.conf' && [ \"\$(stat -c %s '$W/out/ht_recover_fw.conf')\" = 80 ] && cmp -s '$W/in/stock.bin' '$W/out/usr.sqsh4'"
+    check "--image builds an update card" bc --image --out "$W/out/update.img.xz" --update-only --indoor-stock "$W/in/stock.bin" --indoor-build "$W/in/fw" "${UP[@]}"
+    xz -dc "$W/out/update.img.xz" >"$W/out/update.img"
+    mkdir -p "$W/out/u"; mcopy -i "$W/out/update.img@@1048576" ::/ht_recover_fw.conf ::/usr.sqsh4 "$W/out/u/" 2>/dev/null || true
+    check "  the FAT root holds ht_recover_fw.conf and usr.sqsh4 (the image), no hook" bash -c "mdir -i '$W/out/update.img@@1048576' -b ::/ | grep -qx '::/ht_recover_fw.conf' && ! mdir -i '$W/out/update.img@@1048576' -b ::/ | grep -q -e hostapd -e _ht_ap_mode && cmp -s '$W/in/fw/ak_rtsp_firmware_20260101_000000.squashfs' '$W/out/u/usr.sqsh4'"
 else
     echo "skip-part: no mtools/xz (the dev container has them)"
 fi
