@@ -27,6 +27,9 @@ server pulling RTSP.
 - **RTSP:** a second client gets 503 while one streams (100 attempts) and the stream is unaffected.
 - **Logs:** the kernel log filter works: syslog about 460 KB a day, about 1.5 days kept in RAM.
 - **RAM soak** (one camera, 15 minutes): same process throughout, no encoder-stall exit, load about 0.1.
+- **Long runs:** cameras on the private predecessor build of the same video server run for days without a restart (one
+  seen at 40 hours of uptime, 27 MB free). No dedicated soak with measurements (RSS, descriptors, threads) was run on an
+  OpenLSC image; the maintainer judged the long runs sufficient (2026-12-10).
 
 ## Matrix
 
