@@ -140,7 +140,13 @@ check "signature over modified SHA256SUMS: fail" bash -c "
     mkdir '$WORK/o7' && cp '$TB' '$WORK/o1/SHA256SUMS' '$WORK/o1/SHA256SUMS.sig' '$WORK/o7/' &&
     printf '\n' >>'$WORK/o7/SHA256SUMS' &&
     rc=0; bash '$VERIFY' --allow-test-kit --allowed-signers '$WORK/allowed' '$WORK/o7/openlsc-kit-$MODEL-test1.tar.xz' >/dev/null 2>&1 || rc=\$?; [ \$rc = 1 ]"
-check "signature present, no --allowed-signers: fail" rc_is 1 bash "$VERIFY" --allow-test-kit "$TB"
+# layout <dir> [allowed_signers]: a copy of kit/verify_kit.sh with (or without) a keys/allowed_signers next to it.
+layout() {
+    mkdir -p "$1/kit" && cp "$VERIFY" "$1/kit/verify_kit.sh"
+    if [ -n "${2:-}" ]; then mkdir -p "$1/keys" && cp "$2" "$1/keys/allowed_signers"; fi
+}
+layout "$WORK/r0"
+check "signature present, no --allowed-signers, no keys/allowed_signers: fail" rc_is 1 bash "$WORK/r0/kit/verify_kit.sh" --allow-test-kit "$TB"
 check "signature with a placeholder allowed_signers: fail" rc_is 1 bash "$VERIFY" --allow-test-kit --allowed-signers "$WORK/allowed_empty" "$TB"
 check "--allow-unsigned does not excuse an invalid signature" bash -c "
     ! bash '$VERIFY' --allow-test-kit --allow-unsigned --allowed-signers '$WORK/o6/none' '$WORK/o6/openlsc-kit-$MODEL-test1.tar.xz' >/dev/null 2>&1"
@@ -303,6 +309,41 @@ check "signature present, signer principal not allowed: fail" bash -c "
 check "signature present, key allowed only for another namespace: fail" bash -c "
     printf 'openlsc-release namespaces=\"other\" %s\n' \"\$(cut -d' ' -f1,2 '$WORK/key.pub')\" >'$WORK/allowed_ns'
     ! bash '$VERIFY' --allow-test-kit --allowed-signers '$WORK/allowed_ns' '$TB' >/dev/null 2>&1"
+
+echo "== default trust file (keys/allowed_signers)"
+printf 'openlsc-release namespaces="openlsc-release" %s\n' "$(cut -d' ' -f1,2 "$WORK/key2.pub")" >"$WORK/allowed_key2"
+cat "$WORK/allowed" "$WORK/allowed_key2" >"$WORK/allowed_both"
+layout "$WORK/r1" "$WORK/allowed"
+check "signed kit verifies with no flag against keys/allowed_signers" rc_is 0 bash "$WORK/r1/kit/verify_kit.sh" --allow-test-kit "$TB"
+check "  ... and names the default trust file" grep -q 'trusted keys: .*/r1/keys/allowed_signers (default)' "$WORK/last.out"
+mkdir -p "$WORK/u1" && cp "$TB" "$WORK/o1/SHA256SUMS" "$WORK/u1/"
+check "unsigned kit with a default trust file: still exit 3" rc_is 3 bash "$WORK/r1/kit/verify_kit.sh" --allow-test-kit "$WORK/u1/openlsc-kit-$MODEL-test1.tar.xz"
+layout "$WORK/r2" "$WORK/allowed_key2"
+check "default trust file without the signing key: fail" rc_is 1 bash "$WORK/r2/kit/verify_kit.sh" --allow-test-kit "$TB"
+check "--allowed-signers overrides the default trust file" rc_is 0 bash "$WORK/r2/kit/verify_kit.sh" --allow-test-kit --allowed-signers "$WORK/allowed" "$TB"
+layout "$WORK/r3" "$WORK/allowed_both"
+check "the standby key (second line) verifies a kit it signed" rc_is 0 bash "$WORK/r3/kit/verify_kit.sh" --allow-test-kit "$WORK/o6/openlsc-kit-$MODEL-test1.tar.xz"
+check "  ... and so does the main key" rc_is 0 bash "$WORK/r3/kit/verify_kit.sh" --allow-test-kit "$TB"
+
+echo "== sign_kit.sh"
+SIGN=$REPO/tools/release/sign_kit.sh
+# kitdir <dir>: a fresh copy of the test kit and its SHA256SUMS, unsigned.
+kitdir() { mkdir -p "$1" && cp "$TB" "$WORK/o1/SHA256SUMS" "$1/"; }
+sk() { OPENLSC_KIT_KEY=$1 OPENLSC_KIT_ALLOWED=$WORK/allowed bash "$SIGN" "${@:2}"; }
+kitdir "$WORK/s1"
+check "signs a kit and checks it" rc_is 0 sk "$WORK/key" --allow-test-kit "$WORK/s1"
+check "  ... the signature verifies on its own" rc_is 0 bash "$VERIFY" --allow-test-kit --allowed-signers "$WORK/allowed" "$WORK/s1/openlsc-kit-$MODEL-test1.tar.xz"
+check "an existing signature is not overwritten" fails_msg 'exists already' sk "$WORK/key" --allow-test-kit "$WORK/s1"
+kitdir "$WORK/s2"
+check "a test-grade kit without --allow-test-kit: refused, no signature left" bash -c "
+    ! OPENLSC_KIT_KEY='$WORK/key' OPENLSC_KIT_ALLOWED='$WORK/allowed' bash '$SIGN' '$WORK/s2' >/dev/null 2>&1 && test ! -e '$WORK/s2/SHA256SUMS.sig'"
+kitdir "$WORK/s3"
+check "a key not in the trust file: refused, signature removed" bash -c "
+    ! OPENLSC_KIT_KEY='$WORK/key2' OPENLSC_KIT_ALLOWED='$WORK/allowed' bash '$SIGN' --allow-test-kit '$WORK/s3' >/dev/null 2>&1 && test ! -e '$WORK/s3/SHA256SUMS.sig'"
+kitdir "$WORK/s4"
+cp "$WORK/key" "$WORK/key_open" && chmod 644 "$WORK/key_open"
+check "a key file readable by others: refused" fails_msg 'chmod 600' sk "$WORK/key_open" --allow-test-kit "$WORK/s4"
+check "no SHA256SUMS: refused" fails_msg 'missing' sk "$WORK/key" --allow-test-kit "$WORK/nowhere"
 
 echo "== make_kit content guard and drift"
 mkdir -p "$WORK/badlic"

@@ -25,7 +25,7 @@ case "$size" in ''|*[!0-9]*) fail "bad size";; esac
 case "$want" in ''|*[!0-9a-f]*) fail "bad hash";; esac
 [ ${#want} -eq 128 ] || fail "bad hash"
 pubs=; for k in $KEYS/release.pub $KEYS/release.next.pub; do [ -f $k ] && pubs="$pubs --pub $k"; done
-[ -n "$pubs" ] || fail "no release key" "no $KEYS/release.pub in this image"
+[ -n "$pubs" ] || fail "no release key" "no $KEYS/release.pub: this image was built without --ota-pub and takes no network update; update it from a card"
 command -v openlsc-verify >/dev/null || fail "no verifier"            # state "failed: no verifier": within 23 characters
 mtd=$(awk '$4 == "\"APP2\"" && $2 == "'$APP2_SIZE'" { sub(":", "", $1); print $1 }' $MTD)
 [ -n "$mtd" ] || fail "no APP2" "no APP2 partition of size 0x$APP2_SIZE"

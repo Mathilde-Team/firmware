@@ -67,7 +67,7 @@ stage1() {
     [ ${#want} -eq 128 ] || fail "bad hash"
     grep -q "^mtd7: $APP_SIZE [0-9a-f]* \"APP\"" "$MTD" 2>/dev/null || fail "no APP" "mtd7 is not the 5 MiB APP partition"
     [ -e "$DEV" ] || mknod "$DEV" c 90 14 2>/dev/null || fail "no APP" "no $DEV"
-    [ -f "$KEYS/release.pub" ] || fail "no release key" "no $KEYS/release.pub in this image"
+    [ -f "$KEYS/release.pub" ] || fail "no release key" "no $KEYS/release.pub: this image was built without --ota-pub and takes no network update; update it from a card"
     [ -x "$BIN/openlsc-verify" ] || fail "no verifier"     # "error: no verifier": a state is at most 23 characters
     [ -x "$BIN/flash_tool" ] || fail "no flash_tool"
     [ -x "$BB" ] || fail "no busybox"

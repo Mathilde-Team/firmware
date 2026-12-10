@@ -19,7 +19,6 @@ file 755 overlay/sbin/openlsc_mqtt.sh sbin/openlsc_mqtt.sh firmware/board/av130/
 file 755 overlay/sbin/openlsc_relay.sh sbin/openlsc_relay.sh firmware/board/av130/openlsc_relay.sh
 file 755 overlay/sbin/openlsc_wifi_apply.sh sbin/openlsc_wifi_apply.sh firmware/board/av130/openlsc_wifi_apply.sh
 file 755 overlay/bin/openlsc-ota bin/openlsc-ota firmware/board/av130/openlsc-ota
-file 644 overlay/local/openlsc/keys/release.pub local/openlsc/keys/release.pub keys/release-ed25519.pub
 file 644 overlay/local/_ht_process.ini local/_ht_process.ini firmware/board/av130/_ht_process.ini
 file 755 patches/patch_service_sh.sh - firmware/board/av130/patch_service_sh.sh
 file 755 patches/patch_ethernet_hostname.sh - firmware/board/av130/patch_ethernet_hostname.sh

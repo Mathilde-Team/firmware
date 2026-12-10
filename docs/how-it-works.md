@@ -134,8 +134,8 @@ A backup of `CONFIG` therefore contains your Wi-Fi password and the video passwo
   (loopback, used by the helper scripts). **Debug mode** (`openlsc_debug.sh on` in a root shell on the camera, 60
   minutes by default, RAM only) temporarily lets the network write.
 - **RTSP:** one optional user and password (Digest). Talk needs it.
-- **Updates:** the network update checks an ed25519 signature trailer against the release keys built into the image
-  before it writes anything.
+- **Updates:** the network update checks an ed25519 signature trailer against the owner's key built into the image
+  before it writes anything. An image built without a key (`--ota-pub`) refuses every network update.
 - **Maintenance flag:** a microSD card holding `OPENLSC_MAINTENANCE` can run code as root at boot. Treat the card slot as
   physical access.
 - **Network:** never expose ports 554 or 8091 to the Internet. Use a VPN. [Advice](using_openlsc.md#security-notes).

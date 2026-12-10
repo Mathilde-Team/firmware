@@ -73,7 +73,7 @@ Files added to the image (the single list is `kit/image_files.txt`):
 | `sbin/openlsc_relay.sh`, `openlsc_wifi_apply.sh`, `bin/openlsc-ota` | 755 | same |
 | `bin/camera-relay` | 755 | `firmware/relay` |
 | `bin/flash_tool`, `bin/openlsc-verify` | 755 | `firmware/core`, `firmware/verify` |
-| `local/openlsc/keys/release.pub` | 644 | `keys/release-ed25519.pub` |
+| `local/openlsc/keys/release.pub` (and `release.next.pub`) | 644 | only with `--ota-pub FILE` (`--ota-next-pub FILE`): the builder's own key |
 | `local/_ht_process.ini` | 644 | same |
 | `local/openlsc/LICENSE.*`, `MANIFEST.txt` | 644 | licence texts and build record |
 

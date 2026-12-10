@@ -1,19 +1,67 @@
 # Release keys
 
-`release-ed25519.pub` is the public half of the firmware release key: 64 hex digits (ed25519, RFC 8032). It is
-built into every image as `/etc/openlsc/release.pub` and checked by `openlsc-verify` before an OTA writes
-flash. A `release-ed25519.next.pub` may sit next to it during a key change; images carry both.
+OpenLSC has two keys. They protect different things and are kept apart: a leak of one cannot sign what the other
+protects.
+
+| Key | Signs | Checked by | Public half |
+|---|---|---|---|
+| **Kit key** | the `SHA256SUMS` of a kit (OpenLSC's own files, built centrally) | `kit/verify_kit.sh` on the owner's PC | `allowed_signers` |
+| **Image key** | a flash image (the AKSG trailer) | `openlsc-verify` on the camera, before a network update writes flash | `release-ed25519.pub` (the maintainer's own cameras only) |
+
+Owners always build their image from their own stock APP, so a central key cannot sign the images they flash. The
+project signs only the kit, and the owner checks it before building. No image key is put in an image unless its
+builder gives one (`--ota-pub FILE`): each owner uses their own key pair
+([build, section 10](../docs/manual/build.md#10-sign-the-image)), and an image without one refuses every network update.
+
+## Kit key (`allowed_signers`)
+
+`allowed_signers` is an `ssh-keygen` allowed-signers file: principal `openlsc-release`,
+`namespaces="openlsc-release"`. `kit/verify_kit.sh` uses it when no `--allowed-signers FILE` is given. Its first line is
+the kit key in use. The second line is a standby key kept offline only, which replaces the main key if that key is
+lost or leaked.
+
+This file is only worth what your copy of the repository is worth. Compare its fingerprints with the ones published
+outside the repository (the project page and the signed release tags):
+
+    grep -v '^#' keys/allowed_signers | cut -d' ' -f3- | ssh-keygen -l -f -
+
+    256 SHA256:GjcMBWlkc/JN80YrfLp81AfkNdBm2U4xROULI5xWHS0 openlsc-release (ED25519)
+    256 SHA256:6r/HShvtigAlly6/0RvI4iHTa7v12wyKnY6X2/es4vs openlsc-release-standby (ED25519)
+
+The secret half lives on the maintainer's PC: preferably a FIDO2 token (`ed25519-sk`, a touch per signature),
+otherwise a passphrase-protected file. Default path: `~/.config/openlsc/kit-signing` (mode 0600). It is never in this
+repository, in a kit or on a build host.
+
+Generate (once, by the key owner; the standby key in the same way, then moved offline):
+
+    ssh-keygen -t ed25519-sk -C openlsc-release -f ~/.config/openlsc/kit-signing   # or -t ed25519
+    printf 'openlsc-release namespaces="openlsc-release" %s\n' "$(cut -d' ' -f1,2 ~/.config/openlsc/kit-signing.pub)"
+
+Sign a kit after `kit/make_kit.sh`: `tools/release/sign_kit.sh [dist/kit]`. It writes `SHA256SUMS.sig`, then
+verifies the kit against this file and removes the signature if the check fails.
+
+**Changing the kit key:** add the new key's line, sign new kits with it, and remove the old line once no kit that
+matters needs it. A leaked key is removed at once, and the standby key takes over. Kits signed only by a removed key
+no longer verify.
+
+## Image key (`release-ed25519.pub`)
+
+`release-ed25519.pub` is the public half of the maintainer's image key: 64 hex digits (ed25519, RFC 8032). It is in an
+image only when the build is given `--ota-pub keys/release-ed25519.pub` (the maintainer's own cameras), as
+`/usr/local/openlsc/keys/release.pub` (indoor) or `/etc/openlsc/release.pub` (solar), and checked by `openlsc-verify`
+before an OTA writes flash. It is never in a kit or in an image built for someone else. A
+`release-ed25519.next.pub` may sit next to it during a key change (`--ota-next-pub`); such images carry both.
 
 The secret half is **never** in this repository, in a kit or on a build host. The key owner keeps it in the macOS
 Keychain (item `openlsc-release-ed25519`) or in `~/.config/openlsc/release-ed25519.key` (mode 0600), with an
-encrypted backup off the machine. Losing it means new images can only be installed over UART. A key kept under the
-Akam names (Keychain item `akam-release-ed25519`, `~/.config/akam/release-ed25519.key`) is still found by
-`tools/release/sign_image.sh`.
+encrypted backup off the machine. If it is lost, a camera can still be updated from a card
+(`installer/make-card.sh update`) or over UART. A key kept under the Akam names (Keychain item
+`akam-release-ed25519`, `~/.config/akam/release-ed25519.key`) is still found by `tools/release/sign_image.sh`.
 
 Generate (once, by the key owner):
 
     make -C firmware/verify host
     firmware/verify/openlsc-sign keygen ~/.config/openlsc/release-ed25519.key keys/release-ed25519.pub
 
-Sign a release: `tools/release/sign_image.sh --board av130|av100 --version V --counter N IMAGE`.
+Sign an image: `tools/release/sign_image.sh --board av130|av100 --version V --counter N IMAGE`.
 The trailer format is in `firmware/verify/trailer.h`.

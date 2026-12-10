@@ -7,6 +7,7 @@
 #   --kit KIT          openlsc-kit-<model>-<version>.tar.xz (with SHA256SUMS next to it) or an extracted kit (a directory needs --allow-unsigned)
 #   --out DIR          where the image, its .sha256 and build_report.txt are written
 # Options passed to firmware/board/av130/build_firmware.sh --kit:
+#   --ota-pub FILE, --ota-next-pub FILE (your own network update key; without one the image takes no network update),
 #   --allow-unsigned, --allow-test-kit, --recheck-time64, --comp gzip|xz,
 #   --allow-unknown-stock-comp, --i-understand-untested
 #
@@ -35,6 +36,7 @@ while [ $# -gt 0 ]; do
         --kit) [ $# -ge 2 ] || usage; KIT=$2; shift ;;
         --out) [ $# -ge 2 ] || usage; OUT=$2; shift ;;
         --comp) [ $# -ge 2 ] || usage; PASS+=(--comp "$2"); shift ;;
+        --ota-pub | --ota-next-pub) [ $# -ge 2 ] || usage; PASS+=("$1" "$2"); shift ;;
         --allow-unsigned | --allow-test-kit | --recheck-time64 | --allow-unknown-stock-comp | --i-understand-untested) PASS+=("$1") ;;
         -h | --help) usage ;;
         *) echo "unknown argument: $1" >&2; usage ;;

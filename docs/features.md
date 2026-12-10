@@ -58,7 +58,7 @@ product.
 | Hardware watchdog | on (stock) | | stock | Unchanged |
 | Kernel log filter | on | | hardware-validated | Drops noisy lines so logs stay small in RAM |
 | Maintenance flag (microSD) | off | | hardware-validated (install) | A card marked `OPENLSC_MAINTENANCE` lets the card's hooks run as root (installer, recovery): treat the card as physical access |
-| Signed network update (`openlsc-ota`) | on request only | outbound HTTP to the image server | host-tested; hardware not recorded here | Started from the camera itself (root shell or relay); the image's signature is checked before anything is written |
+| Signed network update (`openlsc-ota`) | on request only | outbound HTTP to the image server | host-tested; hardware not recorded here | Started from the camera itself (root shell or relay); the image's signature is checked before anything is written. Only in an image built with the owner's key (`--ota-pub`); without one it refuses every update |
 | Camera relay client | off, no default address | outbound TLS to your relay | host-tested; hardware not recorded here | Starts only with an identity and an address in `/etc/config/openlsc/relay/` ([relay client](../firmware/relay/README.md)) |
 
 Open ports after a normal boot: **554, 8091** (TCP) and 68 (UDP client). Nothing else (80 and 3702 stay closed), unless you

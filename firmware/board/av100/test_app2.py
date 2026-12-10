@@ -205,7 +205,7 @@ class ComposeStockTests(unittest.TestCase):
             for name in compose.REMOVE:
                 self.assertNotIn(name, ents)
             self.assertEqual(ents["bin/main.sh"]["data"], (here / "overlay/bin/main.sh").read_bytes())
-            self.assertEqual(ents["etc/openlsc/release.pub"]["data"], (compose.REPO / "keys/release-ed25519.pub").read_bytes())
+            self.assertNotIn("etc/openlsc/release.pub", ents)  # no --ota-pub: no network update key in the image
             self.assertEqual(len(ents["etc/openlsc/rescue.md5"]["data"].splitlines()), len(list((here / "rescue").glob("*.sh"))))
             self.assertEqual(len((out / "CONFIG.bin").read_bytes()), 0x20000)
             self.assertEqual(len((out / "flash-full.bin").read_bytes()), 8 << 20)

@@ -13,7 +13,7 @@
 #      KEEP_PATCHED=1; the OpenLSC install/patch steps below run in both cases)
 #   2. de-Tuyafication: remove anyka_ipc, install ak_rtsp + wrapper + ini
 #   3. OpenLSC: install camera-relay, openlsc_relay.sh,
-#      flash_tool + openlsc-verify + openlsc-ota + local/openlsc/keys/release.pub (signed OTA of the APP),
+#      flash_tool + openlsc-verify + openlsc-ota (signed OTA of the APP; it takes updates only when --ota-pub put a key in),
 #      openlsc_rtsp_auth.sh, openlsc_hostname.sh, openlsc_debug.sh, openlsc_net.sh, openlsc_ntp.sh, openlsc_mqtt.sh, MANIFEST.txt;
 #      patch sbin/service.sh (stock Telnet/FTP launches removed, SD hook guarded)
 #   4. safety checks (no Telnet/FTP launch left, modes, no private key), mksquashfs, round-trip verify,
@@ -48,6 +48,11 @@
 #   --allow-unknown-stock-comp  the stock APP uses a compressor OpenLSC cannot follow (lzo, lz4,
 #                           zstd, ...): build anyway with --comp (check your kernel supports it!)
 #   --i-understand-untested hardware/firmware not marked "validated" in supported_hardware.txt
+#   --ota-pub FILE          the public key (64 hex digits, as openlsc-sign keygen writes it) the camera checks a
+#                           network update against: local/openlsc/keys/release.pub (or OPENLSC_OTA_PUB=FILE). Without
+#                           it the image carries no key and refuses every network update: update it from a card
+#                           (installer/make-card.sh update). Give YOUR OWN key; never put someone else's in your image.
+#   --ota-next-pub FILE     a second key during a key change: local/openlsc/keys/release.next.pub (needs --ota-pub)
 #   Hardware check: with a stock fingerprint (--stock-app/--backup-dir/--stock-info) the dump is
 #   compared with supported_hardware.txt; anything but "validated" is refused without
 #   --i-understand-untested; a different MTD layout is always refused. In kit mode a missing
@@ -110,6 +115,8 @@ BACKUP_DIR=""
 STOCK_INFO=""
 ALLOW_UNKNOWN_STOCK_COMP=0
 UNTESTED_OK=0
+OTA_PUB="${OPENLSC_OTA_PUB:-}"
+OTA_NEXT_PUB="${OPENLSC_OTA_NEXT_PUB:-}"
 while [ $# -gt 0 ]; do
     case "$1" in
         --kit) [ $# -ge 2 ] || usage; KIT_ARG=$2; shift ;;
@@ -122,6 +129,8 @@ while [ $# -gt 0 ]; do
         --comp) [ $# -ge 2 ] || usage; COMP_ARG=$2; shift ;;
         --allow-unknown-stock-comp) ALLOW_UNKNOWN_STOCK_COMP=1 ;;
         --i-understand-untested) UNTESTED_OK=1 ;;
+        --ota-pub) [ $# -ge 2 ] || usage; OTA_PUB=$2; shift ;;
+        --ota-next-pub) [ $# -ge 2 ] || usage; OTA_NEXT_PUB=$2; shift ;;
         -h | --help) usage ;;
         *) echo "unknown argument: $1" >&2; usage ;;
     esac
@@ -129,6 +138,21 @@ while [ $# -gt 0 ]; do
 done
 
 case "$COMP_ARG" in '' | gzip | xz) ;; *) die "--comp / OPENLSC_SQUASHFS_COMP must be gzip or xz (got '$COMP_ARG')" ;; esac
+# ota_key FILE: the key in FILE (exactly 64 lowercase hex digits and an optional newline), or die.
+ota_key() {
+    local k
+    [ -f "$1" ] || die "network update key $1 not found"
+    [ "$(wc -c <"$1" | tr -d ' ')" -le 65 ] || die "$1 is not a public key (64 hex digits, as openlsc-sign keygen writes it)"
+    k="$(head -n 1 "$1")"
+    [ "${#k}" = 64 ] && [ -z "${k//[0-9a-f]/}" ] || die "$1 is not a public key (64 hex digits, as openlsc-sign keygen writes it)"
+    printf '%s\n' "$k"
+}
+OTA_KEY="" OTA_NEXT_KEY=""
+[ -z "$OTA_PUB" ] || OTA_KEY="$(ota_key "$OTA_PUB")"
+if [ -n "$OTA_NEXT_PUB" ]; then
+    [ -n "$OTA_PUB" ] || die "--ota-next-pub needs --ota-pub (the key in use)"
+    OTA_NEXT_KEY="$(ota_key "$OTA_NEXT_PUB")"
+fi
 [ -n "$EPOCH" ] || die "no git history to take the image timestamp from: set SOURCE_DATE_EPOCH (seconds since 1970)"
 case "$EPOCH" in *[!0-9]*) die "SOURCE_DATE_EPOCH must be an integer" ;; esac
 for t in mksquashfs unsquashfs sha256sum; do
@@ -563,6 +587,15 @@ while read -r kind a b c d; do
 done < <(grep -vE '^[[:space:]]*(#|$)' "$IMAGE_FILES")
 mkdir -p "$PATCHED/local/openlsc"
 chmod 755 "$PATCHED/local/openlsc"
+# The network update key: only the one the builder gave (--ota-pub). No key, no network update.
+rm -rf "$PATCHED/local/openlsc/keys"
+if [ -n "$OTA_KEY" ]; then
+    mkdir -p "$PATCHED/local/openlsc/keys"
+    chmod 755 "$PATCHED/local/openlsc/keys"
+    printf '%s\n' "$OTA_KEY" >"$PATCHED/local/openlsc/keys/release.pub"
+    [ -z "$OTA_NEXT_KEY" ] || printf '%s\n' "$OTA_NEXT_KEY" >"$PATCHED/local/openlsc/keys/release.next.pub"
+    chmod 644 "$PATCHED/local/openlsc/keys/"*
+fi
 for e in "${LICS[@]}"; do
     install -m 644 "${e#*:}" "$PATCHED/local/openlsc/${e%%:*}"
 done
@@ -777,6 +810,11 @@ REPORT="$FW_DIR/build_report.txt"
     echo "image sha256:       $SHA_OUT"
     echo "squashfs sha256:    $(sha256sum "$SQ" | cut -d' ' -f1)  (content, before padding)"
     echo "signature:          none (trailer area left erased; sign with tools/release/sign_image.sh --board av130)"
+    if [ -n "$OTA_KEY" ]; then
+        echo "network update key: $(head -c 64 <<<"$OTA_KEY")${OTA_NEXT_KEY:+ (next: $(head -c 64 <<<"$OTA_NEXT_KEY"))}"
+    else
+        echo "network update key: none (the camera refuses network updates; update it from a card)"
+    fi
     echo "card hook:          intact (firmware/board/av130/check_card_hook.sh)"
     echo "remote shell:       none, no Telnet/FTP launch (firmware/board/av130/check_no_remote_shell.sh)"
     echo "compression:        $COMP, block $BLOCK, bcj $BCJ"

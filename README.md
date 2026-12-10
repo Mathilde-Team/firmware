@@ -37,8 +37,9 @@ one installs OpenLSC, one puts the original firmware back. You need no screwdriv
 - **Home automation:** optional MQTT with Home Assistant discovery.
 - **Battery camera:** deep sleep, PIR and timer wakes, light-sensor day/night with a night light, event clips on the
   SD card, pan/tilt.
-- **Signed updates:** the network update (`openlsc-ota`) checks an ed25519 signature before it writes anything. Card
-  installs check the written image by reading it back, not by a signature.
+- **Signed updates:** the network update (`openlsc-ota`) checks an ed25519 signature against your own key before it
+  writes anything, and is off in an image built without one. Card installs check the written image by reading it back,
+  not by a signature.
 - **No remote shell:** no SSH, Telnet or FTP. The SD card is the rescue route.
 - **Optional remote access** through a camera relay you run yourself (off unless configured).
 
@@ -68,12 +69,17 @@ Planned, not built yet:
 | `firmware/aux/` | small camera-side helpers (AIC link tools, NPU helper, fsck build) |
 | `installer/` | the SD-card installer (access point + setup page) |
 | `kit/` | the release kit: OpenLSC files only, combined with your own backup |
+| `keys/` | the kit signing keys (`allowed_signers`) and the maintainer's image key ([keys/README.md](keys/README.md)) |
 | `docs/`, `specs/` | documentation and specifications |
 | `tests/`, `tools/` | host tests, build toolchain, CI |
 
 Building: `tools/build/bootstrap.sh` (pinned Zig toolchain), then `make -C firmware/core` or
 `make -C firmware/core av100` (solar); see [docs/manual/build.md](docs/manual/build.md). A container definition for
 macOS and other hosts is in `tools/ci/dev.Containerfile`.
+
+Kits are signed with the kit key in `keys/allowed_signers`, which `kit/verify_kit.sh` checks. Its fingerprint is
+`SHA256:GjcMBWlkc/JN80YrfLp81AfkNdBm2U4xROULI5xWHS0` (standby key: `SHA256:6r/HShvtigAlly6/0RvI4iHTa7v12wyKnY6X2/es4vs`).
+Compare it with the copy you check against ([keys/README.md](keys/README.md)).
 
 ## Risks
 

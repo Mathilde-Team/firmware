@@ -98,7 +98,20 @@ check "sbin/openlsc_relay.sh 755" test "$(stat -c %a "$X/sbin/openlsc_relay.sh")
 check "bin/camera-relay present, 755" test "$(stat -c %a "$X/bin/camera-relay")" = 755
 check "bin/openlsc-ota 755" test "$(stat -c %a "$X/bin/openlsc-ota")" = 755
 check "bin/flash_tool and bin/openlsc-verify 755" test "$(stat -c %a "$X/bin/flash_tool")$(stat -c %a "$X/bin/openlsc-verify")" = 755755
-check "release key at local/openlsc/keys/release.pub" cmp -s "$X/local/openlsc/keys/release.pub" "$REPO/keys/release-ed25519.pub"
+check "no network update key by default (no local/openlsc/keys)" test ! -e "$X/local/openlsc/keys"
+check "  ... and the report says network updates are off" grep -q '^network update key: none' "$O/build_report.txt"
+# the builder's own key (--ota-pub, here through OPENLSC_OTA_PUB) and a next key
+printf '%064d\n' 1 | tr 0 a >"$WORK/own.pub"
+printf '%064d\n' 2 | tr 0 b >"$WORK/next.pub"
+check "build with OPENLSC_OTA_PUB and OPENLSC_OTA_NEXT_PUB exits 0" run_build "$WORK/ok1" SOURCE_DATE_EPOCH=1700000000 OPENLSC_OTA_PUB="$WORK/own.pub" OPENLSC_OTA_NEXT_PUB="$WORK/next.pub"
+unsquashfs -no-xattrs -d "$WORK/xk1" "$(find "$WORK/ok1" -maxdepth 1 -name 'ak_rtsp_firmware_*.squashfs' | head -1)" >/dev/null 2>&1 || true
+check "  the given key at local/openlsc/keys/release.pub, 644" bash -c "cmp -s '$WORK/xk1/local/openlsc/keys/release.pub' '$WORK/own.pub' && [ \$(stat -c %a '$WORK/xk1/local/openlsc/keys/release.pub') = 644 ]"
+check "  the next key at local/openlsc/keys/release.next.pub" cmp -s "$WORK/xk1/local/openlsc/keys/release.next.pub" "$WORK/next.pub"
+check "  the project key is not in the image" bash -c "! grep -rqF \"\$(head -c 64 '$REPO/keys/release-ed25519.pub')\" '$WORK/xk1/local/openlsc/keys'"
+check "  the report names the key" grep -q "^network update key: $(head -c 64 "$WORK/own.pub") (next: " "$WORK/ok1/build_report.txt"
+printf 'not a key\n' >"$WORK/bad.pub"
+check "a file that is not a public key is refused" bash -c "! (cd '$WORK' && env APP_EXTRACTED='$FIXTURE' FW_DIR='$WORK/ok2' bash '$BUILD' --ota-pub '$WORK/bad.pub' >'$WORK/ok2.log' 2>&1) && grep -q 'is not a public key' '$WORK/ok2.log'"
+check "--ota-next-pub without --ota-pub is refused" bash -c "! (cd '$WORK' && env APP_EXTRACTED='$FIXTURE' FW_DIR='$WORK/ok3' bash '$BUILD' --ota-next-pub '$WORK/next.pub' >'$WORK/ok3.log' 2>&1) && grep -q 'needs --ota-pub' '$WORK/ok3.log'"
 check "MANIFEST has openlsc_verify_sha256" grep -q '^openlsc_verify_sha256=' "$X/local/openlsc/MANIFEST.txt"
 check "MANIFEST has camera_relay_sha256" grep -q '^camera_relay_sha256=' "$X/local/openlsc/MANIFEST.txt"
 check "wrapper starts openlsc_relay.sh" grep -q 'openlsc_relay.sh start' "$X/sbin/ak_rtsp_wrapper.sh"

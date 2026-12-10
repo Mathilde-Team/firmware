@@ -18,7 +18,7 @@ The kit (`openlsc-kit-<model>-<version>.tar.xz`) holds **only OpenLSC's own file
 | Path | Content |
 |---|---|
 | `bin/ak_rtsp`, `bin/openlsc-verify`, `bin/camera-relay`, `bin/flash_tool` | static ARM EABI5 soft-float binaries, stripped |
-| `overlay/` | files copied into the image: `ak_rtsp_wrapper.sh`, `openlsc_hostname.sh`, `openlsc_rtsp_auth.sh`, `openlsc_debug.sh`, `openlsc_net.sh`, `openlsc_ntp.sh`, `openlsc_mqtt.sh`, `openlsc_relay.sh`, `openlsc_wifi_apply.sh`, `openlsc-ota`, the release public key, `_ht_process.ini` |
+| `overlay/` | files copied into the image: `ak_rtsp_wrapper.sh`, `openlsc_hostname.sh`, `openlsc_rtsp_auth.sh`, `openlsc_debug.sh`, `openlsc_net.sh`, `openlsc_ntp.sh`, `openlsc_mqtt.sh`, `openlsc_relay.sh`, `openlsc_wifi_apply.sh`, `openlsc-ota`, `_ht_process.ini` (no key: give your own with `--ota-pub` when you build the image) |
 | `patches/` | `patch_service_sh.sh` removes the stock Telnet/FTP launches from `sbin/service.sh`; `patch_ethernet_hostname.sh` makes DHCP announce the camera's name |
 | `scripts/flash/`, `scripts/hwcheck/` | flash, restore and hardware check scripts |
 | `licenses/` | OpenLSC (MIT), `THIRD_PARTY_NOTICES.md`, Mbed TLS, musl, Zig (compiler-rt), SmolRTSP and its four header-only dependencies |
@@ -46,8 +46,8 @@ script checks, in this order:
 
 1. the kit's sha256 against `SHA256SUMS`;
 2. the signature `SHA256SUMS.sig` (`ssh-keygen -Y verify`, identity and namespace
-   `openlsc-release`) against the keys of `--allowed-signers FILE` (there is no default file and no project kit key
-   yet; without it a signed kit is refused and an unsigned one needs `--allow-unsigned`);
+   `openlsc-release`) against the project's kit key in `keys/allowed_signers` of your copy of OpenLSC, or against
+   `--allowed-signers FILE` when one is given; an unsigned kit needs `--allow-unsigned`;
 3. the archive layout, checked **before** anything is extracted: regular files and
    directories only (any symlink is refused); no hard link, device, fifo,
    absolute or `..` path, duplicate, odd character in a name, setuid mode or oversized
@@ -74,7 +74,8 @@ An unsigned kit is only protected against download corruption, not against a
 malicious replacement on the same server. Compare the kit's sha256 with the one
 in the release notes of the firmware release (another channel):
 `--expect-sha256 <first 12 hex digits>` (at least 8). The signature is only worth what the
-copy of the repository and public key you hold is worth.
+copy of the repository and public key you hold is worth: compare `grep -v '^#' keys/allowed_signers | cut -d' ' -f3- | ssh-keygen -l -f -` with the
+fingerprints published outside the repository ([keys/README.md](../../keys/README.md)).
 
 ## Supported hardware
 

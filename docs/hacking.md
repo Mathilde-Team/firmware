@@ -19,7 +19,7 @@ For developers and tinkerers. The project front page is the [README](../README.m
 │       ├── av130/                # indoor image: build_firmware.sh, camera-side scripts, build-time patches
 │       └── av100/                # solar image: compose.py, boot script, card scripts, rescue scripts
 ├── installer/                    # the SD-card installer (setupd, camera scripts, card builder)
-├── keys/                         # release public key
+├── keys/                         # kit signing keys (allowed_signers), the maintainer's image key
 ├── kit/                          # kit build and verification, file list, camera model registry
 ├── specs/                        # as-built specification of the code
 ├── tests/                        # host tests (shell and C, fake cameras, synthetic fixtures)

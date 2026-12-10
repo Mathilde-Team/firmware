@@ -9,7 +9,8 @@ entry by entry, so kept files keep their exact bytes and metadata:
   - replaces bin/main.sh and sbin/reboot (stock ran "iot reset" through app_boot) from overlay/;
   - with --npu, keeps app_media and svp_param.bin as data in usr/lib/openlsc_npu/ and adds usr/bin/openlsc_npu (person detection);
   - adds usr/bin/ak_rtsp, usr/bin/hbfeed, usr/bin/osl (fallback deep sleep), usr/share/openlsc/erased-128k, etc/openlsc/rescue.md5 and etc/openlsc/image;
-  - adds usr/bin/openlsc-verify and etc/openlsc/release.pub (the OTA signature check, run by overlay/usr/bin/openlsc-ota);
+  - adds usr/bin/openlsc-verify (the OTA signature check, run by overlay/usr/bin/openlsc-ota) and, only with --ota-pub,
+    etc/openlsc/release.pub: the owner's own public key. Without it the image takes no network update;
   - adds sbin/fsck.fat and sbin/fsck.exfat (--fsck) for the SD card repair.
 The kernel modules, app_fast, the ISP tuning file and the fast-start parameters stay as stock.
 
@@ -22,7 +23,6 @@ build outputs in this repository (each can be given explicitly instead):
   dist/camera-relay/camera-relay       firmware/relay/build_camera_relay.sh
   dist/aux/hbfeed, dist/aux/osl        firmware/aux/build.sh
   dist/aux/fsck/fsck.{fat,exfat}       firmware/aux/fsck/build-fsck.sh (--fsck "" leaves them out)
-  keys/release-ed25519.pub             the release public key
 
 Outputs (default: build/av100/app2-candidate/, git-ignored; it holds proprietary stock files, never publish it):
   APP2.bin        4,374,528-byte partition image for 0x3C4000
@@ -185,10 +185,11 @@ def main():
     ap.add_argument("--verify", type=Path, default=REPO / "firmware/verify/openlsc-verify",
                     help="openlsc-verify (static ARM, make -C firmware/verify): usr/bin/openlsc-verify, run by openlsc-ota "
                          "before an OTA write")
-    ap.add_argument("--release-pub", type=Path, default=REPO / "keys/release-ed25519.pub",
-                    help="release public key (64 hex digits): etc/openlsc/release.pub")
-    ap.add_argument("--release-next-pub", type=Path,
-                    help="the next release key during a key change: etc/openlsc/release.next.pub")
+    ap.add_argument("--ota-pub", "--release-pub", dest="ota_pub", type=Path,
+                    help="YOUR network update public key (64 hex digits, openlsc-sign keygen): etc/openlsc/release.pub. "
+                         "Without it the image carries no key and refuses every network update")
+    ap.add_argument("--ota-next-pub", "--release-next-pub", dest="ota_next_pub", type=Path,
+                    help="a second key during a key change: etc/openlsc/release.next.pub (needs --ota-pub)")
     ap.add_argument("--relay-certs", type=Path,
                     help="directory with renewed relay certificates for the camera's existing key: its ca.pem and "
                          "camera.pem (public certificates only, no key) go into the image as etc/openlsc/relay/{ca.pem,cert.pem} "
@@ -220,9 +221,11 @@ def main():
     osl = check_binary(a.osl, "osl", 200_000)
     relay = check_binary(a.relay, "camera-relay", 500_000)
     verify = check_binary(a.verify, "openlsc-verify", 100_000)
-    keys = [("etc/openlsc/release.pub", release_pub(a.release_pub), 0o100644)]
-    if a.release_next_pub:
-        keys.append(("etc/openlsc/release.next.pub", release_pub(a.release_next_pub), 0o100644))
+    if a.ota_next_pub and not a.ota_pub:
+        raise SystemExit("--ota-next-pub needs --ota-pub (the key in use)")
+    keys = [("etc/openlsc/release.pub", release_pub(a.ota_pub), 0o100644)] if a.ota_pub else []
+    if a.ota_next_pub:
+        keys.append(("etc/openlsc/release.next.pub", release_pub(a.ota_next_pub), 0o100644))
     npu = check_binary(a.npu, "openlsc_npu", 50_000) if a.npu else None
     fsck_files = [("sbin/" + n, check_binary(a.fsck / n, n, 400_000), 0o100755) for n in ("fsck.fat", "fsck.exfat")] \
         if a.fsck else []

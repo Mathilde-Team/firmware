@@ -7,8 +7,9 @@
 # Tarball mode (the real check):
 #   1. the tarball's sha256 must match its line in SHA256SUMS (next to it, or --sums);
 #   2. SHA256SUMS.sig, if present, must verify with ssh-keygen -Y against the
-#      keys of --allowed-signers FILE (identity and namespace "openlsc-release"; a
-#      signature without --allowed-signers cannot be checked and fails);
+#      keys of --allowed-signers FILE, by default keys/allowed_signers of the
+#      repository this script is in (identity and namespace "openlsc-release"; a
+#      signature with no trust file cannot be checked and fails);
 #      an INVALID signature always fails; no signature fails too unless
 #      --allow-unsigned is given (a loud warning is printed either way);
 #   3. the archive is listed first (only regular files and directories, no
@@ -26,7 +27,8 @@
 # cannot be checked on a directory: verify the tarball it came from.
 #
 # Options:
-#   --allowed-signers FILE  public keys to trust (ssh-keygen allowed_signers format; no default)
+#   --allowed-signers FILE  public keys to trust (ssh-keygen allowed_signers format; default:
+#                           ../keys/allowed_signers next to this script, when it exists)
 #   --sums FILE             SHA256SUMS of the tarball (default: SHA256SUMS in its directory)
 #   --sig FILE              signature file (default: <sums>.sig)
 #   --allow-unsigned        accept a kit with no signature (checksum-only trust)
@@ -74,6 +76,16 @@ while [ $# -gt 0 ]; do
     shift
 done
 [ -n "$INPUT" ] || usage
+# The project's kit key (keys/allowed_signers of this checkout) when no trust file is named.
+# It is only worth what this copy of the repository is worth: compare its fingerprints with
+# the ones published outside the repository (keys/README.md).
+ALLOWED_DEFAULT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/keys/allowed_signers"
+if [ -z "$ALLOWED" ] && [ -f "$ALLOWED_DEFAULT" ]; then
+    ALLOWED=$ALLOWED_DEFAULT
+    ALLOWED_IS_DEFAULT=1
+else
+    ALLOWED_IS_DEFAULT=0
+fi
 if [ "$EXPECT_GIVEN" = 1 ]; then
     EXPECT="$(printf '%s' "$EXPECT" | tr 'A-F' 'a-f')"
     case "$EXPECT" in *[!0-9a-f]* | '') echo "verify_kit: --expect-sha256 needs hex digits" >&2; exit 2 ;; esac
@@ -132,7 +144,7 @@ check_signature() {
         return 0
     fi
     command -v ssh-keygen >/dev/null 2>&1 || { echo "verify_kit: ssh-keygen not found, cannot check $SIG" >&2; exit 2; }
-    [ -n "$ALLOWED" ] || die "signature present but no --allowed-signers FILE given: cannot authenticate it"
+    [ -n "$ALLOWED" ] || die "signature present but no --allowed-signers FILE given and no keys/allowed_signers: cannot authenticate it"
     [ -f "$ALLOWED" ] || die "signature present but $ALLOWED not found"
     if ! grep -qvE '^[[:space:]]*(#|$)' "$ALLOWED"; then
         die "signature present but $ALLOWED contains no public key (placeholder not replaced): cannot authenticate"
@@ -140,7 +152,11 @@ check_signature() {
     local out
     if out="$(ssh-keygen -Y verify -f "$ALLOWED" -I "$SIG_IDENTITY" -n "$SIG_NAMESPACE" -s "$SIG" <"$SUMS" 2>&1)"; then
         SIGNED_BY="$out"
-        echo "ok: signature valid ($out)"
+        if [ "$ALLOWED_IS_DEFAULT" = 1 ]; then
+            echo "ok: signature valid ($out), trusted keys: $ALLOWED (default)"
+        else
+            echo "ok: signature valid ($out), trusted keys: $ALLOWED"
+        fi
     else
         die "INVALID signature on $(basename "$SUMS"): $out"
     fi

@@ -14,7 +14,7 @@
 #   for a key made under the Akam names: ~/.config/akam/release-ed25519.key, then the Keychain item
 #   "akam-release-ed25519" (the same key; rename them at leisure)
 # It is piped to openlsc-sign on stdin, never put on a command line or printed. The signed image is then checked
-# with openlsc-verify against keys/release-ed25519.pub (the key the cameras carry), so a mismatched key cannot
+# with openlsc-verify against keys/release-ed25519.pub (the maintainer's key; an owner sets OPENLSC_RELEASE_PUB and OPENLSC_RELEASE_KEY to their own), so a mismatched key cannot
 # produce an image the cameras would refuse.
 #
 # --counter is the release counter: it must go up with every release of a board (cameras refuse a lower one).

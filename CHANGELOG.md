@@ -6,6 +6,21 @@ assistant, which OpenLSC no longer has), never published; they are kept as histo
 
 ## [Unreleased]
 
+### Added
+
+- Kit signing: `tools/release/sign_kit.sh` signs a kit's `SHA256SUMS` with the project's kit key and checks the result.
+  `kit/verify_kit.sh` trusts `keys/allowed_signers` when no `--allowed-signers` is given. The kit key is separate from
+  the image key ([keys/README.md](keys/README.md)).
+- `--ota-pub FILE` (and `--ota-next-pub FILE`) for `build_firmware.sh`, `assemble_from_kit.sh`, `installer/make-card.sh`
+  (install, update) and `compose.py`: the builder's own network update key in the image.
+
+### Changed (security)
+
+- Images no longer carry the project's update key (`keys/release-ed25519.pub`), neither from the kit nor by default:
+  its holder can no longer update a camera someone else built. An image built without `--ota-pub` refuses every network
+  update (`error: no release key`) and is updated from a card. **A camera installed before this change still trusts the
+  old key**; give it an update card, or an image with your own key, to drop it.
+
 ### Changed
 
 - Builds are reproducible: the same commit gives byte-identical programs, kits and camera images (for the same stock

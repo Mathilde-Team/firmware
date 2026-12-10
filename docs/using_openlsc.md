@@ -91,10 +91,12 @@ in a file only root can read (`/etc/config/openlsc/credentials`), which no servi
 
 - **Signed network update** (`openlsc-ota`): `ak_rtsp` starts it for a `SET ota.start URL SIZE SHA512` sent from the
   camera itself, so from a root shell or through the camera relay by a management server you run (that server is not
-  part of this repository). The camera downloads the image into RAM, checks its signature against the release keys
+  part of this repository). The camera downloads the image into RAM, checks its signature against the update keys
   built into the running image, writes it with read-back verification and reboots
-  ([details](manual/flash-and-restore.md#reflashing-from-the-running-camera-without-uart)). Images are signed with
-  `tools/release/sign_image.sh`. Owner keys and signed official releases are **planned**.
+  ([details](manual/flash-and-restore.md#reflashing-from-the-running-camera-without-uart)). An image only has a key
+  when it was built with your own public key (`--ota-pub FILE`, [build](manual/build.md#10-sign-the-image)); without
+  one it refuses every network update and is updated from a card. Images are signed with
+  `tools/release/sign_image.sh`.
 - **Uploading an update through the camera's web interface** is **planned**.
 - **Manually:** the indoor camera can be reflashed over UART
   ([flash and restore](manual/flash-and-restore.md)). The installer card does not reflash a camera that already runs

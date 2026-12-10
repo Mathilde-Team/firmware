@@ -229,10 +229,11 @@ dependency on `/usr`, but it cannot make the write itself safe:
 
 **The network update (`openlsc-ota`).** `/usr/bin/openlsc-ota` is started by `ak_rtsp` for a loopback
 `SET ota.start URL SIZE SHA512` (a management server sends it through the camera relay and serves the
-image at URL). It first copies itself, BusyBox, `openlsc-verify`, `flash_tool` and the release keys to
+image at URL). It needs an image built with an update key (`--ota-pub`); without one it stops with
+`error: no release key`. It first copies itself, BusyBox, `openlsc-verify`, `flash_tool` and the update keys to
 `/tmp/openlsc_ota` and runs again from there in its own session (`setsid`), so nothing it needs is read
 from the partition it writes. Then it downloads the image into RAM, checks its size (5 242 880 bytes)
-and its signature trailer with `openlsc-verify` against the release keys (board, a release counter not
+and its signature trailer with `openlsc-verify` against the update keys (board, a release counter not
 below the installed image's, SHA512), writes nothing when the partition already holds that image, and
 otherwise runs `flash_tool --diff`: only the 4 KiB blocks that differ are written (block 0 erased first
 and written last), every block is read back, then the whole partition is compared with the image. It

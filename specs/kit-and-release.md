@@ -18,7 +18,7 @@ the firmware version, plain semver, without a prefix). Its top directory is
 | Path in the kit | Content |
 |---|---|
 | `bin/ak_rtsp`, `bin/openlsc-verify`, `bin/camera-relay`, `bin/flash_tool` | Stripped ARM binaries (static musl, built with the pinned Zig). Exactly these four |
-| `overlay/` | Files copied into the APP tree: `sbin/ak_rtsp_wrapper.sh`, `sbin/openlsc_*.sh`, `local/_ht_process.ini`, `bin/openlsc-ota`, `local/openlsc/keys/release.pub` (no links) |
+| `overlay/` | Files copied into the APP tree: `sbin/ak_rtsp_wrapper.sh`, `sbin/openlsc_*.sh`, `local/_ht_process.ini`, `bin/openlsc-ota` (no links; no key: the network update key is the image builder's, `--ota-pub`) |
 | `patches/` | `patch_service_sh.sh`, `patch_ethernet_hostname.sh` (host tools run at image build time) |
 | `scripts/flash/` | The tracked scripts of `tools/flash_scripts/` (flash and restore helpers) |
 | `scripts/hwcheck/openlsc_hwcheck.sh` | The read-only hardware check |
@@ -62,19 +62,23 @@ decides which camera a kit is for.
 
 ## 2. Checksums and signature
 
-`make_kit.sh` writes the kit's `SHA256SUMS` (sorted, `sha256sum` format) next to the tarball. Signing is optional and done
-by hand: `ssh-keygen -Y sign -n openlsc-release` on `SHA256SUMS`, with an Ed25519 key kept outside the repository, writes
-`SHA256SUMS.sig` ([kit/README.md](../kit/README.md)). The trust list is an `ssh-keygen` allowed-signers file given to the
-verifier, principal and namespace both `openlsc-release`. The repository holds no kit signing key and no default
-allowed-signers file yet.
+`make_kit.sh` writes the kit's `SHA256SUMS` (sorted, `sha256sum` format) next to the tarball.
+`tools/release/sign_kit.sh [DIR]` signs it with the project's kit key (`ssh-keygen -Y sign -n openlsc-release`; an
+Ed25519 or Ed25519-SK key kept outside the repository, `OPENLSC_KIT_KEY`, default `~/.config/openlsc/kit-signing`). It
+writes `SHA256SUMS.sig`, never overwrites one, refuses a `kit_grade=test` kit unless `--allow-test-kit` is given,
+then runs `verify_kit.sh` on every listed tarball and removes the signature if a check fails. The trust list is the
+`ssh-keygen` allowed-signers file `keys/allowed_signers` (principal and namespace both `openlsc-release`: the kit key,
+then an offline standby key). `verify_kit.sh` uses it when no `--allowed-signers FILE` is given
+([keys/README.md](../keys/README.md)).
 
 ## 3. Verification (`verify_kit.sh`)
 
 `verify_kit.sh` (bash 3.2 compatible; nothing from the kit is executed) checks, for a tarball:
 
 1. The tarball's sha256 matches its line in `SHA256SUMS`.
-2. `SHA256SUMS.sig` verifies against the allowed signers. An **invalid** signature always fails. No signature, or no
-   `--allowed-signers`, fails too unless `--allow-unsigned` is given (a loud warning is printed either way).
+2. `SHA256SUMS.sig` verifies against the allowed signers (`--allowed-signers FILE`, else `keys/allowed_signers` next
+   to the script). An **invalid** signature always fails. No signature fails too unless `--allow-unsigned` is given (a
+   loud warning is printed either way); a signature with no trust file at all always fails.
 3. The archive is listed first (only regular files and directories, no symlinks at all; names limited to
    `A-Z a-z 0-9 . _ + - /`; no absolute or `..` paths; no duplicates; sane modes and total size), then extracted into a
    private temporary directory, and checked as in directory mode. The tarball is copied there first, so what is hashed,
@@ -127,7 +131,10 @@ SHA-256s of the one verified stock firmware.
 
 `tools/release/sign_image.sh --board av130|av100 --version V --counter N IN [OUT]` appends the ed25519 signature trailer
 (`firmware/verify/trailer.h`) to a padded indoor image or a solar `APP2.bin`, then checks the result with `openlsc-verify`
-against `keys/release-ed25519.pub`, the key the cameras carry. The secret key is piped to `openlsc-sign` on stdin and is
+against `OPENLSC_RELEASE_PUB` (default `keys/release-ed25519.pub`, the maintainer's key). A camera carries only the key
+its image was built with (`--ota-pub` of `build_firmware.sh`, `assemble_from_kit.sh`, `installer/make-card.sh` and
+`compose.py`): the owner's. Neither the kit nor a default build carries a key, and such an image refuses every network
+update. The secret key is piped to `openlsc-sign` on stdin and is
 never in the repository, on a command line or in a log ([keys/README.md](../keys/README.md)). The release counter must go up
 with every release of a board; cameras refuse a lower one unless a downgrade is allowed for that update.
 

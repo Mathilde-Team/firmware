@@ -19,6 +19,8 @@
 # (installer/dev/container-build.sh, installer/hostapd/build.sh), then the card (installer/build-card.py).
 #
 # Options:  --i-understand-untested   install, update: build for a stock firmware OpenLSC is not validated on (the .2)
+#           --ota-pub FILE            install, update: YOUR network update public key (openlsc-sign keygen) in the
+#                                     firmware. Without it the camera takes no network update, only update cards.
 # Environment:
 #   CONTAINER            podman or docker (default: podman when installed, else docker)
 #   OPENLSC_DEV_IMAGE    the build image (default openlsc-dev, built from tools/ci/dev.Containerfile when missing)
@@ -43,9 +45,9 @@ fail() {
 }
 usage() {
   say "usage: installer/make-card.sh backup" >&2
-  say "       installer/make-card.sh install BACKUP_FOLDER [--i-understand-untested]" >&2
+  say "       installer/make-card.sh install BACKUP_FOLDER [--i-understand-untested] [--ota-pub FILE]" >&2
   say "       installer/make-card.sh restore BACKUP_FOLDER" >&2
-  say "       installer/make-card.sh update BACKUP_FOLDER [--i-understand-untested]" >&2
+  say "       installer/make-card.sh update BACKUP_FOLDER [--i-understand-untested] [--ota-pub FILE]" >&2
   say "Guide: docs/guide/indoor-camera.md" >&2
   exit 2
 }
@@ -53,7 +55,7 @@ usage() {
 # ---------------------------------------------------------------- command line
 [ $# -ge 1 ] || usage
 KIND=$1; shift
-BACKUP=; UNTESTED=
+BACKUP=; UNTESTED=; OTA_PUB=
 case $KIND in
   backup) [ $# -eq 0 ] || usage ;;
   install | restore | update)
@@ -62,6 +64,7 @@ case $KIND in
     while [ $# -gt 0 ]; do
       case $1 in
         --i-understand-untested) [ "$KIND" != restore ] || usage; UNTESTED=--i-understand-untested ;;
+        --ota-pub) [ "$KIND" != restore ] && [ $# -ge 2 ] || usage; OTA_PUB=$2; shift ;;
         *) usage ;;
       esac
       shift
@@ -69,6 +72,16 @@ case $KIND in
   -h | --help) usage ;;
   *) say "unknown card kind: $KIND" >&2; usage ;;
 esac
+
+# ---------------------------------------------------------------- the network update key (public half only)
+OTA_KEY=
+if [ -n "$OTA_PUB" ]; then
+  [ -f "$OTA_PUB" ] || fail 2 "the network update key $OTA_PUB was not found."
+  OTA_KEY=$(head -n 1 "$OTA_PUB")
+  { [ "$(wc -c <"$OTA_PUB" | tr -d ' ')" -le 65 ] && printf '%s\n' "$OTA_KEY" | grep -qxE '[0-9a-f]{64}'; } ||
+    fail 2 "$OTA_PUB is not a public key (64 hex digits, as openlsc-sign keygen writes it)." \
+      "Give the .pub file, never the secret key."
+fi
 
 # ---------------------------------------------------------------- the backup folder (on the computer, read only)
 # md5_of FILE: its MD5 with whatever the computer has (md5sum: Linux, WSL; md5: macOS).
@@ -158,12 +171,18 @@ STAGE=
 if [ -n "$BACKUP" ]; then
   STAGE=$OUT/.backup
   rm -rf "$STAGE"
-  trap 'rm -rf "$STAGE"' EXIT
+  trap 'rm -rf "$STAGE" "$OUT/ota.pub"' EXIT
   trap 'exit 130' INT TERM HUP
   { (umask 077 && mkdir -p "$STAGE") && cp -R "$BACKUP" "$STAGE/$BNAME"; } ||
     fail 4 "cannot copy the backup folder into installer/out." "Check that the disk is not full, then try again."
 fi
 CARD=openlsc-$KIND-card.img.xz
+# The key goes into the build through installer/out (the container sees the checkout), removed when this command ends.
+OTAARG=
+if [ -n "$OTA_KEY" ]; then
+  printf '%s\n' "$OTA_KEY" >"$OUT/ota.pub" || fail 5 "cannot write installer/out/ota.pub."
+  OTAARG="--ota-pub /src/installer/out/ota.pub"
+fi
 # A failed run must not leave an older card image that looks new.
 rm -f "$OUT/$CARD" "$OUT/$CARD.sha256"
 # step NAME LOG CMD...: run CMD with its output in installer/out/logs/LOG; on failure show the end of it.
@@ -215,7 +234,7 @@ BOOT='tools/build/bootstrap.sh && . tools/build/env.sh'
 case $KIND in
   install | update)
     step "Building OpenLSC from your backup (the first time downloads the toolchain)" firmware.log \
-      dev "$BOOT && make -C firmware/core -j4 ak_rtsp flash_tool && rm -rf installer/out/fw && FW_DIR=/tmp/fw bash firmware/board/av130/build_firmware.sh --backup-dir '/bk/$BNAME' $UNTESTED && mkdir -p installer/out/fw && cp /tmp/fw/ak_rtsp_firmware_* /tmp/fw/build_report.txt installer/out/fw/"
+      dev "$BOOT && make -C firmware/core -j4 ak_rtsp flash_tool && rm -rf installer/out/fw && FW_DIR=/tmp/fw bash firmware/board/av130/build_firmware.sh --backup-dir '/bk/$BNAME' $UNTESTED $OTAARG && mkdir -p installer/out/fw && cp /tmp/fw/ak_rtsp_firmware_* /tmp/fw/build_report.txt installer/out/fw/"
     CARDARGS="--indoor-only --indoor-stock '/bk/$BNAME/${APP##*/}' --indoor-build /src/installer/out/fw"
     [ "$KIND" = install ] || CARDARGS="--update-only --indoor-stock '/bk/$BNAME/${APP##*/}' --indoor-build /src/installer/out/fw" ;;
   # restore: no firmware build and no flash_tool, the card only carries the backup's APP for the boot loader.
@@ -251,6 +270,11 @@ case $KIND in
     say "It is for a camera that already runs OpenLSC (its settings stay). At power-on it writes ANY indoor camera it"
     say "is put in, without asking: use it only in the camera the backup came from. It works once; run this command"
     say "again for another try. Steps: SETUP.txt on the card." ;;
+esac
+case $KIND in
+  install | update)
+    if [ -n "$OTA_KEY" ]; then say "Network updates: accepted when signed with the key of $OTA_PUB."
+    else say "Network updates: off (no --ota-pub). Update this camera with an update card (make-card.sh update)."; fi ;;
 esac
 say ""
 say "Next: write this file to a microSD card with Raspberry Pi Imager or balenaEtcher."

@@ -14,15 +14,15 @@ time64 gate, writes `MANIFEST.txt` and `SHA256SUMS`, and packs `openlsc-kit-<mod
 dirty tree, with `--no-build` or with a gate override is stamped `kit_grade=test` in `MANIFEST.txt`, and
 `verify_kit.sh` refuses it unless `--allow-test-kit` is given.
 
-Signing is optional and done by hand with an SSH key kept outside the repository:
+A release kit is signed with the project's kit key, which is kept outside the repository
+([keys/README.md](../keys/README.md)):
 
 ```sh
-ssh-keygen -Y sign -f ~/.ssh/<release-key> -n openlsc-release dist/kit/SHA256SUMS     # writes SHA256SUMS.sig
+tools/release/sign_kit.sh            # signs dist/kit/SHA256SUMS (writes SHA256SUMS.sig), then verifies the kit
 ```
 
-`verify_kit.sh --allowed-signers FILE` checks such a signature (principal and namespace `openlsc-release`). Without
-`--allowed-signers` a signed kit cannot be authenticated and is refused; an unsigned kit needs `--allow-unsigned`
-(checksum-only trust).
+`verify_kit.sh` checks the signature (principal and namespace `openlsc-release`) against `keys/allowed_signers`, or
+against `--allowed-signers FILE` when one is given. An unsigned kit needs `--allow-unsigned` (checksum-only trust).
 
 ## Camera models (`models/`)
 

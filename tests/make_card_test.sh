@@ -51,6 +51,7 @@ case $last in
     */w/out/hostapd*) mkdir -p "$w/out"; echo fake >"$w/out/hostapd"; exit 0 ;;
     *build_firmware.sh*)
         if [ -n "${FAKE_FAIL_FW:-}" ]; then echo "FATAL: hardware/firmware is not validated"; exit 1; fi
+        [ ! -f "$src/installer/out/ota.pub" ] || cp "$src/installer/out/ota.pub" "$FAKE_STATE/ota.seen"
         mkdir -p "$src/installer/out/fw"; echo fake >"$src/installer/out/fw/ak_rtsp_firmware_x.squashfs"; exit 0 ;;
     *build-card.py*)
         out=$(printf '%s\n' "$last" | sed -n "s/.*--out '\/src\/\([^']*\)'.*/\1/p")
@@ -198,6 +199,23 @@ p1_says() { has p1 'file:        installer/out/openlsc-update-card.img.xz' && ha
 check "  says: never share, OpenLSC cameras only, any camera, works once; no setup Wi-Fi" p1_says
 mc p2 update "$W/backups/uart"
 check "update from a UART backup: uses mtdblock7.bin" bash -c "[ $RC = 0 ] && grep -q -- \"--update-only --indoor-stock '/bk/uart/mtdblock7.bin'\" '$FAKE_LOG'"
+
+echo "== network update key (--ota-pub)"
+check "install without --ota-pub: no key passed, says network updates are off" bash -c "! grep -q -- '--ota-pub' '$FAKE_LOG' && grep -q 'Network updates: off' '$W/i1.out' && grep -q 'Network updates: off' '$W/p1.out'"
+printf '%064d\n' 7 | tr 0 c >"$W/own.pub"
+rm -f "$W/state/ota.seen"
+mc k2 update "$BK" --ota-pub "$W/own.pub"
+check "update --ota-pub: status 0" test "$RC" = 0 || cat "$W/k2.out"
+check "  build_firmware.sh gets --ota-pub /src/installer/out/ota.pub" bash -c "grep -q -- \"build_firmware.sh --backup-dir '/bk/indoor-0200005e1002' *--ota-pub /src/installer/out/ota.pub\" '$FAKE_LOG'"
+check "  the build saw the key, removed afterwards" bash -c "cmp -s '$W/state/ota.seen' '$W/own.pub' && [ ! -e '$R/installer/out/ota.pub' ]"
+check "  says which key network updates need" grep -q "Network updates: accepted when signed with the key of $W/own.pub" "$W/k2.out"
+printf -- '-----BEGIN OPENSSH PRIVATE KEY-----\n' >"$W/secret.key"
+mc k3 install "$BK" --ota-pub "$W/secret.key"
+check "--ota-pub with a file that is not a public key: status 2, no engine call" bash -c "[ $RC = 2 ] && grep -q 'not a public key' '$W/k3.out' && ! grep -q ' run ' '$FAKE_LOG'"
+mc k4 install "$BK" --ota-pub "$W/nope.pub"
+check "--ota-pub with a missing file: status 2" bash -c "[ $RC = 2 ] && grep -q 'was not found' '$W/k4.out'"
+mc k5 restore "$BK" --ota-pub "$W/own.pub"
+check "restore takes no --ota-pub" test "$RC" = 2
 mc p3 update "$BK" --i-understand-untested
 check "update takes --i-understand-untested" test "$RC" = 0
 FAKE_FAIL_FW=1 mc p4 update "$BK"

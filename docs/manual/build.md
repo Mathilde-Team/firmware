@@ -189,7 +189,7 @@ Environment variables (all optional), from the script header:
 
 What the script does, in order: copies the tree to `$FW_DIR/app_patched/`; removes `bin/anyka_ipc`;
 installs the wrapper and the single-entry `_ht_process.ini`, the stripped `ak_rtsp`, `camera-relay`,
-`flash_tool`, `openlsc-verify`, `openlsc-ota` and the release public key, the
+`flash_tool`, `openlsc-verify`, `openlsc-ota` (and, only with `--ota-pub FILE`, that network update public key), the
 `openlsc_*.sh` helpers, the licence texts under `/usr/local/openlsc/` (`LICENSE.openlsc`, `.mbedtls`, `.musl`, `.zig`, `.smolrtsp`, its four dependencies, `THIRD_PARTY_NOTICES.md`) and a `MANIFEST.txt`; patches `sbin/service.sh`
 ([what it removes](no-remote-shell.md#1-what-is-removed-at-build-time)); refuses an image in which any text file
 still starts a Telnet/FTP server ([build gate](no-remote-shell.md#2-the-build-gate)); checks modes and refuses any
@@ -197,7 +197,8 @@ private-key material in the tree; runs `mksquashfs -b 131072 -all-root -noappend
 and compares type, mode, symlink target and SHA-256 of every entry with the source tree; applies the
 size guard; pads with `0xFF` to the partition size; verifies the padding.
 
-**No private key of any kind is placed in the image** (only the public release key the OTA path checks).
+**No private key of any kind is placed in the image** (only the public key given with `--ota-pub`, which the OTA path
+checks; without `--ota-pub` the image carries no key and refuses every network update).
 
 ### Size guard
 
@@ -277,19 +278,36 @@ proprietary stock files: never publish it. `--npu` adds person detection ([NPU](
 
 ## 10. Sign the image
 
-The network update checks an ed25519 signature trailer against the release public key built into
-the image (`keys/release-ed25519.pub`). Signing is a separate step, so the build machine never holds the secret key:
+The network update checks an ed25519 signature trailer against the public key built into the running image. That key
+is yours: every owner builds their own image from their own stock APP, so no central key can sign it, and none is put
+in an image. Without a key the image refuses every network update and is updated from a card
+(`installer/make-card.sh update`). The project signs only the kit you build from ([kit](kit.md)).
+
+To use the network update, make your own key pair once, keep the secret half off the build machine's tree, and build
+with its public half:
 
 ```bash
+make -C firmware/verify host
+firmware/verify/openlsc-sign keygen ~/.config/openlsc/my-ota.key ~/.config/openlsc/my-ota.pub   # once
+chmod 600 ~/.config/openlsc/my-ota.key
+installer/make-card.sh install BACKUP_DIR --ota-pub ~/.config/openlsc/my-ota.pub                 # or update
+#   (build_firmware.sh and assemble_from_kit.sh: --ota-pub FILE; compose.py, solar: --ota-pub FILE)
+```
+
+Then sign each image you send over the network with the same key. Signing is a separate step, so the build machine
+never holds the secret key:
+
+```bash
+export OPENLSC_RELEASE_PUB=~/.config/openlsc/my-ota.pub OPENLSC_RELEASE_KEY=~/.config/openlsc/my-ota.key
 tools/release/sign_image.sh --board av130 --version 0.1.0 --counter 1 ~/openlsc-work/out/ak_rtsp_firmware_YYYYMMDD_HHMMSS.squashfs
 tools/release/sign_image.sh --board av100 --version 0.1.0 --counter 1 build/av100/app2-candidate/APP2.bin
 ```
 
-The output is the input name with `.signed` before the extension. `--counter` must go up with every release of a board:
-cameras refuse a lower one. Where the secret key is read from, and how a key pair is made, is in the script header and
-in [keys/README.md](../../keys/README.md). Only the holder of the secret half of `keys/release-ed25519.pub` can sign
-images that the cameras accept. Owner keys (your own key pair, with its public half in your images) and signed official
-releases are **planned**.
+The output is the input name with `.signed` before the extension. `--counter` must go up with every image of a board:
+cameras refuse a lower one. To change keys, build one image with `--ota-pub NEW --ota-next-pub OLD` (the camera accepts
+either), install it, then sign with the new key. If you lose the secret key, update the camera from a card. The defaults
+of `sign_image.sh` (`keys/release-ed25519.pub`, the Keychain item) are the maintainer's own key
+([keys/README.md](../../keys/README.md)).
 
 ## 11. The installer card
 
