@@ -44,7 +44,6 @@ Never seen on a camera (see `docs/testing-status.md` and `docs/hardware-test-che
 | P1 | Video bitrate and GOP settings (frame rate is validated) |
 | P1 | MQTT end to end with a real broker and Home Assistant (host-tested only), and its RSS |
 | P1 | Stack-protector build boot test |
-| P2 | An update card as `make-card.sh update` builds it, in a camera (hand-made cards with the same two files wrote OpenLSC twice on a 3215672.3) |
 | P2 | Idle wakeups, idle CPU, power draw (the measurement table is empty); Wi-Fi power save experiment |
 
 ## 4. Security hardening

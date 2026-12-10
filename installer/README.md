@@ -137,7 +137,8 @@ Not offered (yet): the camera relay identity (it goes onto the card as `openlsc/
   fallback.
 - Indoor update card: cards with the same two files, made by hand, wrote OpenLSC on a 3215672.3 twice (2026-12-10:
   over OpenLSC, and over the original firmware the restore card had just written); CONFIG was kept both times. A card
-  built by `make-card.sh update` has not been in a camera yet.
+  built by `make-card.sh update` then wrote image `b883` over OpenLSC the same way (settings kept, back on Wi-Fi in about
+  a minute).
 - The earlier restore that wrote APP and CONFIG from the running OpenLSC (removed) worked once and hung once on the same
   camera, leaving its APP half-written. That is why nothing on the cards writes the original firmware from Linux any
   more.

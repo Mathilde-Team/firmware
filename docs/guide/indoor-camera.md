@@ -240,8 +240,8 @@ The card works **once** (the firmware deletes the card's recovery file at boot);
 If the camera does not come back, power it off and on once more with the card in. If it still does not come back, use
 the restore card below, then install again.
 
-How sure is this? On the test camera (a 3215672.3), cards with the same two files, made by hand, wrote OpenLSC twice
-and the settings stayed. A card made by `make-card.sh update` has not been in a camera yet.
+How sure is this? On the test camera (a 3215672.3) update cards wrote OpenLSC three times and the settings stayed:
+twice with the two files made by hand, once with the card exactly as `make-card.sh update` builds it.
 
 ## Going back to the original firmware
 

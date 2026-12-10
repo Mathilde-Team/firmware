@@ -164,8 +164,8 @@ for every re-flash:
 
 **Without UART, use the update card** (`installer/make-card.sh update`,
 [guide](../guide/indoor-camera.md#updating-openlsc)): the boot loader writes the APP from the card before the kernel
-starts, so nothing runs from the partition being written, and CONFIG is kept. Cards with the same files, made by hand,
-did this twice on a 3215672.3; one built by `make-card.sh update` has not been in a camera yet.
+starts, so nothing runs from the partition being written, and CONFIG is kept. On a 3215672.3 this worked three times
+(2026-12-10): twice with the files made by hand, once with the card as `make-card.sh update` builds it.
 
 With UART attached a failed write can be fixed on the spot. Without it, the safety net for a camera whose APP no
 longer starts is the [boot loader's card recovery](#card-recovery-by-the-boot-loader). The no-UART route for a camera
@@ -314,7 +314,7 @@ What is proven, and what is not:
 - **Proven** on the same camera (2026-12-10): the same two files with an **OpenLSC** APP as `usr.sqsh4` (built by
   `make-card.sh` from the owner's backup, 5242880 bytes) wrote that image over a running OpenLSC; it started, reported
   the new version, its APP md5 equalled the image's, and the settings in CONFIG (Wi-Fi, host name, stream login) were
-  kept. The card was made by hand; `make-card.sh update` now builds the same files (not yet in a camera).
+  kept. That card was made by hand; the same day a card as `make-card.sh update` builds it did the same.
 - Afterwards `ht_recover_fw.conf` was gone from the card (`usr.sqsh4` was still there). The firmware's own
   `service.sh` deletes it at every boot (`check_del_recover_file`, in the stock script and so in OpenLSC's patched
   copy), unless the card also holds `ht_continue_recover.conf`. A camera whose APP does not start never runs it, so the
