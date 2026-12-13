@@ -164,10 +164,16 @@ def secret_values(paths):
 
 
 def release_pub(path):
-    """A release public key file: 64 lowercase hex digits and a newline (openlsc-sign keygen writes it so)."""
+    """A network update public key file: 64 lowercase hex digits and a newline (openlsc-sign keygen writes it so).
+    The secret key has the same format: a file named .key, or readable by its owner only (as keygen makes the secret),
+    is refused."""
+    if path.suffix == ".key" or not path.stat().st_mode & 0o077:
+        raise SystemExit(f"{path}: looks like the SECRET key (its name ends in .key, or only its owner can read it). "
+                         "Give the .pub file that openlsc-sign keygen wrote; if this file is the public key, name it "
+                         ".pub and chmod 644 it")
     b = path.read_bytes()
     if len(b) != 65 or b[64:] != b"\n" or any(c not in b"0123456789abcdef" for c in b[:64]):
-        raise SystemExit(f"{path}: not a release public key (64 hex digits)")
+        raise SystemExit(f"{path}: not a public key (64 hex digits, as openlsc-sign keygen writes it)")
     return b
 
 
@@ -187,7 +193,8 @@ def main():
                          "before an OTA write")
     ap.add_argument("--ota-pub", "--release-pub", dest="ota_pub", type=Path,
                     help="YOUR network update public key (64 hex digits, openlsc-sign keygen): etc/openlsc/release.pub. "
-                         "Without it the image carries no key and refuses every network update")
+                         "Without it the image carries no key and refuses every network update. A file named .key, or readable by "
+                         "its owner only, is refused as the secret key")
     ap.add_argument("--ota-next-pub", "--release-next-pub", dest="ota_next_pub", type=Path,
                     help="a second key during a key change: etc/openlsc/release.next.pub (needs --ota-pub)")
     ap.add_argument("--relay-certs", type=Path,

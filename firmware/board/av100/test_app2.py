@@ -213,6 +213,34 @@ class ComposeStockTests(unittest.TestCase):
             self.assertNotIn("@", go.replace("$@", ""))
 
 
+class OtaPubTests(unittest.TestCase):
+    """compose.release_pub: the public key is taken, the secret key (same 64 hex digits) is told by name and mode."""
+    def key(self, d, name, mode, text="ab" * 32 + "\n"):
+        p = Path(d) / name
+        p.write_text(text)
+        p.chmod(mode)
+        return p
+
+    def test_public_key_accepted(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(compose.release_pub(self.key(d, "own.pub", 0o644)), b"ab" * 32 + b"\n")
+
+    def test_secret_key_refused_by_name_and_by_mode(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name, mode in (("own.key", 0o600), ("own.key", 0o644), ("own.pub", 0o600), ("own.pub", 0o400)):
+                with self.assertRaises(SystemExit) as e:
+                    compose.release_pub(self.key(d, name, mode))
+                self.assertIn("SECRET key", str(e.exception))
+                self.assertNotIn("abab", str(e.exception))
+
+    def test_not_a_key_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            for text in ("not a key\n", "ab" * 32, "AB" * 32 + "\n", "ab" * 33 + "\n"):
+                with self.assertRaises(SystemExit) as e:
+                    compose.release_pub(self.key(d, "own.pub", 0o644, text))
+                self.assertIn("not a public key", str(e.exception))
+
+
 class NewcTests(unittest.TestCase):
     def test_round_trip(self):
         ents = [compose.entry("bin", b"", 0o40755, 1), compose.entry("bin/x", b"abc", 0o100755, 2),

@@ -52,6 +52,7 @@
 #                           network update against: local/openlsc/keys/release.pub (or OPENLSC_OTA_PUB=FILE). Without
 #                           it the image carries no key and refuses every network update: update it from a card
 #                           (installer/make-card.sh update). Give YOUR OWN key; never put someone else's in your image.
+#                           A file named .key, or readable by its owner only, is refused as the secret key.
 #   --ota-next-pub FILE     a second key during a key change: local/openlsc/keys/release.next.pub (needs --ota-pub)
 #   Hardware check: with a stock fingerprint (--stock-app/--backup-dir/--stock-info) the dump is
 #   compared with supported_hardware.txt; anything but "validated" is refused without
@@ -138,10 +139,15 @@ while [ $# -gt 0 ]; do
 done
 
 case "$COMP_ARG" in '' | gzip | xz) ;; *) die "--comp / OPENLSC_SQUASHFS_COMP must be gzip or xz (got '$COMP_ARG')" ;; esac
-# ota_key FILE: the key in FILE (exactly 64 lowercase hex digits and an optional newline), or die.
+# ota_key FILE: the key in FILE (exactly 64 lowercase hex digits and an optional newline), or die. The secret key
+# has the same format, so a file named .key or readable by its owner only (as openlsc-sign keygen makes the secret)
+# is refused: its content would be in the image and in the build report.
 ota_key() {
-    local k
+    local k m
     [ -f "$1" ] || die "network update key $1 not found"
+    m="$(stat -L -c %a "$1")"
+    case "$1" in *.key) m=00 ;; esac
+    case "$m" in '' | *00) die "$1 looks like the SECRET key (its name ends in .key, or only its owner can read it). Give the .pub file that openlsc-sign keygen wrote; if this file is the public key, name it .pub and chmod 644 it" ;; esac
     [ "$(wc -c <"$1" | tr -d ' ')" -le 65 ] || die "$1 is not a public key (64 hex digits, as openlsc-sign keygen writes it)"
     k="$(head -n 1 "$1")"
     [ "${#k}" = 64 ] && [ -z "${k//[0-9a-f]/}" ] || die "$1 is not a public key (64 hex digits, as openlsc-sign keygen writes it)"

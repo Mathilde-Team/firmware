@@ -111,6 +111,17 @@ check "  the project key is not in the image" bash -c "! grep -rqF \"\$(head -c 
 check "  the report names the key" grep -q "^network update key: $(head -c 64 "$WORK/own.pub") (next: " "$WORK/ok1/build_report.txt"
 printf 'not a key\n' >"$WORK/bad.pub"
 check "a file that is not a public key is refused" bash -c "! (cd '$WORK' && env APP_EXTRACTED='$FIXTURE' FW_DIR='$WORK/ok2' bash '$BUILD' --ota-pub '$WORK/bad.pub' >'$WORK/ok2.log' 2>&1) && grep -q 'is not a public key' '$WORK/ok2.log'"
+# the secret key has the same 64 hex digits: told apart by its name (.key) and its mode (0600, as openlsc-sign keygen makes it)
+key_refused() {   # key_refused FILE LOG: the build stops, names the secret key, and never prints the file's content
+    ! (cd "$WORK" && env APP_EXTRACTED="$FIXTURE" FW_DIR="$WORK/$2" bash "$BUILD" --ota-pub "$1" >"$WORK/$2.log" 2>&1) &&
+        grep -q 'looks like the SECRET key' "$WORK/$2.log" && ! grep -qF "$(head -c 64 "$1")" "$WORK/$2.log" && [ ! -e "$WORK/$2/app_patched" ]
+}
+printf '%064d\n' 3 | tr 0 d >"$WORK/own.key"; chmod 600 "$WORK/own.key"
+check "the secret key as keygen writes it (.key, 0600) is refused, not printed, nothing built" key_refused "$WORK/own.key" ok4
+cp "$WORK/own.pub" "$WORK/quiet.pub"; chmod 600 "$WORK/quiet.pub"
+check "a key file only its owner can read is refused (mode alone)" key_refused "$WORK/quiet.pub" ok5
+cp "$WORK/own.pub" "$WORK/loud.key"; chmod 644 "$WORK/loud.key"
+check "a key file named .key is refused (name alone)" key_refused "$WORK/loud.key" ok6
 check "--ota-next-pub without --ota-pub is refused" bash -c "! (cd '$WORK' && env APP_EXTRACTED='$FIXTURE' FW_DIR='$WORK/ok3' bash '$BUILD' --ota-next-pub '$WORK/next.pub' >'$WORK/ok3.log' 2>&1) && grep -q 'needs --ota-pub' '$WORK/ok3.log'"
 check "MANIFEST has openlsc_verify_sha256" grep -q '^openlsc_verify_sha256=' "$X/local/openlsc/MANIFEST.txt"
 check "MANIFEST has camera_relay_sha256" grep -q '^camera_relay_sha256=' "$X/local/openlsc/MANIFEST.txt"

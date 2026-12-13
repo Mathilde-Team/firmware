@@ -134,7 +134,8 @@ SHA-256s of the one verified stock firmware.
 against `OPENLSC_RELEASE_PUB` (default `keys/release-ed25519.pub`, the maintainer's key). A camera carries only the key
 its image was built with (`--ota-pub` of `build_firmware.sh`, `assemble_from_kit.sh`, `installer/make-card.sh` and
 `compose.py`): the owner's. Neither the kit nor a default build carries a key, and such an image refuses every network
-update. The secret key is piped to `openlsc-sign` on stdin and is
+update. The builders refuse an `--ota-pub` file named `.key` or readable by its owner only (the secret key, which has
+the same 64-hex format). The secret key is piped to `openlsc-sign` on stdin and is
 never in the repository, on a command line or in a log ([keys/README.md](../keys/README.md)). The release counter must go up
 with every release of a board; cameras refuse a lower one unless a downgrade is allowed for that update.
 

@@ -53,6 +53,8 @@ expect "keygen" 0 "key id [0-9a-f]{16}" -- "$S" keygen release.key release.pub
 expect "keygen refuses to overwrite" 1 "already exists" -- "$S" keygen release.key x.pub
 expect "keygen second key" 0 "written" -- "$S" keygen other.key other.pub
 check "secret key file is 0600" [ "$(stat -c %a release.key 2>/dev/null || stat -f %Lp release.key)" = 600 ]
+# the image builders (--ota-pub) tell the two halves apart by this: both hold 64 hex digits
+check "public key file is readable by everyone" [ "$(stat -c %a release.pub 2>/dev/null || stat -f %Lp release.pub)" = 644 ]
 SECRET=$(head -c 64 release.key)
 check "pub derives the public key" [ "$("$S" pub release.key)" = "$(cat release.pub)" ]
 

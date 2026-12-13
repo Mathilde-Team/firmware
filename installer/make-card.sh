@@ -21,6 +21,7 @@
 # Options:  --i-understand-untested   install, update: build for a stock firmware OpenLSC is not validated on (the .2)
 #           --ota-pub FILE            install, update: YOUR network update public key (openlsc-sign keygen) in the
 #                                     firmware. Without it the camera takes no network update, only update cards.
+#                                     A file named .key, or one only you can read, is refused as the secret key.
 # Environment:
 #   CONTAINER            podman or docker (default: podman when installed, else docker)
 #   OPENLSC_DEV_IMAGE    the build image (default openlsc-dev, built from tools/ci/dev.Containerfile when missing)
@@ -77,10 +78,19 @@ esac
 OTA_KEY=
 if [ -n "$OTA_PUB" ]; then
   [ -f "$OTA_PUB" ] || fail 2 "the network update key $OTA_PUB was not found."
+  # The secret key is 64 hex digits too. openlsc-sign keygen names it as you say (.key in the guide) and makes it
+  # readable by you only (0600), the public key by everyone: those two signs tell them apart.
+  OTA_MODE=$(stat -L -c %a "$OTA_PUB" 2>/dev/null || stat -L -f %Lp "$OTA_PUB" 2>/dev/null) || OTA_MODE=
+  case "$OTA_PUB" in *.key) OTA_MODE=00 ;; esac
+  case "$OTA_MODE" in
+    '' | *00) fail 2 "$OTA_PUB looks like the SECRET key (its name ends in .key, or only you can read it)." \
+      "Give the .pub file that openlsc-sign keygen wrote. The secret key must never go into a firmware." \
+      "If this file is the public key: name it .pub and run chmod 644 on it." ;;
+  esac
   OTA_KEY=$(head -n 1 "$OTA_PUB")
   { [ "$(wc -c <"$OTA_PUB" | tr -d ' ')" -le 65 ] && printf '%s\n' "$OTA_KEY" | grep -qxE '[0-9a-f]{64}'; } ||
     fail 2 "$OTA_PUB is not a public key (64 hex digits, as openlsc-sign keygen writes it)." \
-      "Give the .pub file, never the secret key."
+      "Give the .pub file that openlsc-sign keygen wrote."
 fi
 
 # ---------------------------------------------------------------- the backup folder (on the computer, read only)
@@ -180,7 +190,7 @@ CARD=openlsc-$KIND-card.img.xz
 # The key goes into the build through installer/out (the container sees the checkout), removed when this command ends.
 OTAARG=
 if [ -n "$OTA_KEY" ]; then
-  printf '%s\n' "$OTA_KEY" >"$OUT/ota.pub" || fail 5 "cannot write installer/out/ota.pub."
+  { printf '%s\n' "$OTA_KEY" >"$OUT/ota.pub" && chmod 644 "$OUT/ota.pub"; } || fail 5 "cannot write installer/out/ota.pub."
   OTAARG="--ota-pub /src/installer/out/ota.pub"
 fi
 # A failed run must not leave an older card image that looks new.

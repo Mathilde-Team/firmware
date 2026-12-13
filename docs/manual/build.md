@@ -294,6 +294,10 @@ installer/make-card.sh install BACKUP_DIR --ota-pub ~/.config/openlsc/my-ota.pub
 #   (build_firmware.sh and assemble_from_kit.sh: --ota-pub FILE; compose.py, solar: --ota-pub FILE)
 ```
 
+Give the `.pub` file. The two files look the same (64 hex digits each), so the builders refuse a file whose name ends
+in `.key` or that only its owner can read, which is how `keygen` makes the secret key: it would otherwise end up in
+the image and in the build report.
+
 Then sign each image you send over the network with the same key. Signing is a separate step, so the build machine
 never holds the secret key:
 

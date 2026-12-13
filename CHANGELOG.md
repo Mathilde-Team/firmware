@@ -12,7 +12,8 @@ assistant, which OpenLSC no longer has), never published; they are kept as histo
   `kit/verify_kit.sh` trusts `keys/allowed_signers` when no `--allowed-signers` is given. The kit key is separate from
   the image key ([keys/README.md](keys/README.md)).
 - `--ota-pub FILE` (and `--ota-next-pub FILE`) for `build_firmware.sh`, `assemble_from_kit.sh`, `installer/make-card.sh`
-  (install, update) and `compose.py`: the builder's own network update key in the image.
+  (install, update) and `compose.py`: the builder's own network update key in the image. The secret key has the same
+  format as the public one, so a file named `.key`, or readable by its owner only, is refused.
 
 ### Changed (security)
 
