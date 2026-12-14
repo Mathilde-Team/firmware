@@ -153,7 +153,9 @@ The camera still runs its original firmware and works as before.
    The whole line looks like `installer/make-card.sh install /Users/you/Documents/openlsc-backup/indoor-0200005e10aa`.
    The command first checks the backup (complete, from the indoor camera, original firmware), then builds OpenLSC from
    it and the card. The first time it downloads the build tools. It ends like step 1, with
-   `installer/out/openlsc-install-card.img.xz` and a **new** setup Wi-Fi name and passphrase: write them down.
+   `installer/out/openlsc-install-card.img.xz` and a **new** setup Wi-Fi name and passphrase: write them down. Its
+   last line, `Network updates: off`, is expected: you update this camera with a card
+   ([Updating OpenLSC](#updating-openlsc)).
 
    > **Windows:** dragging gives a Windows path that Ubuntu does not understand. Type the path instead, for example
    > `installer/make-card.sh install /mnt/c/Users/YOUR-WINDOWS-NAME/Documents/openlsc-backup/indoor-0200005e10aa`

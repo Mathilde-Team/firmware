@@ -15,7 +15,7 @@
 # Steps: clean build -> strip copies -> time64 machine-code gate on ak_rtsp AND
 # camera-relay (blocking) -> normalised tree -> MANIFEST.txt + SHA256SUMS
 # inside the kit -> reproducible tarball -> SHA256SUMS next to the tarball.
-# Signing is a separate step (ssh-keygen -Y sign -n openlsc-release SHA256SUMS; verify_kit.sh --allowed-signers checks it).
+# Signing is a separate step (tools/release/sign_kit.sh; verify_kit.sh checks it against keys/allowed_signers).
 #
 # Which OpenLSC files go into the image (overlay, patch, links) is listed ONCE, in
 # kit/image_files.txt; tests/kit_test.sh checks build_firmware.sh against it.

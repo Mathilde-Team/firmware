@@ -88,8 +88,8 @@ Several LSC cameras are planned; a new model needs real hardware, not only a new
    and a record with the fingerprints, status `untested` at first.
 3. **Validation.** Build an image from a kit of that model, flash a real unit, run `openlsc_hwcheck.sh` on it and the
    checks of the [testing status](testing-status.md). Only then change the record to `validated`.
-4. **Release.** `kit/make_kit.sh --model ID` builds the kit of one model ([kit/README.md](../kit/README.md)). Signed
-   official releases are planned; there is no release process yet.
+4. **Release.** `kit/make_kit.sh --model ID` builds the kit of one model ([kit/README.md](../kit/README.md)). Official
+   releases (signed kits) are planned; there is no release process yet.
 
 ## Report your camera
 

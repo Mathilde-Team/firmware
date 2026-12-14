@@ -283,8 +283,8 @@ is yours: every owner builds their own image from their own stock APP, so no cen
 in an image. Without a key the image refuses every network update and is updated from a card
 (`installer/make-card.sh update`). The project signs only the kit you build from ([kit](kit.md)).
 
-To use the network update, make your own key pair once, keep the secret half off the build machine's tree, and build
-with its public half:
+To use the network update, make your own key pair once and build with its public half. Keep the secret half out of the
+checkout and out of any folder you share or back up without encryption:
 
 ```bash
 make -C firmware/verify host
@@ -298,8 +298,8 @@ Give the `.pub` file. The two files look the same (64 hex digits each), so the b
 in `.key` or that only its owner can read, which is how `keygen` makes the secret key: it would otherwise end up in
 the image and in the build report.
 
-Then sign each image you send over the network with the same key. Signing is a separate step, so the build machine
-never holds the secret key:
+Then sign each image you send over the network with the same key. Signing is a separate step: the build never reads
+the secret key, so you can sign on another computer:
 
 ```bash
 export OPENLSC_RELEASE_PUB=~/.config/openlsc/my-ota.pub OPENLSC_RELEASE_KEY=~/.config/openlsc/my-ota.key
@@ -308,10 +308,21 @@ tools/release/sign_image.sh --board av100 --version 0.1.0 --counter 1 build/av10
 ```
 
 The output is the input name with `.signed` before the extension. `--counter` must go up with every image of a board:
-cameras refuse a lower one. To change keys, build one image with `--ota-pub NEW --ota-next-pub OLD` (the camera accepts
-either), install it, then sign with the new key. If you lose the secret key, update the camera from a card. The defaults
+cameras refuse a lower one. How the camera is told to fetch a signed image:
+[reflashing from the running camera](flash-and-restore.md#reflashing-from-the-running-camera-without-uart). The defaults
 of `sign_image.sh` (`keys/release-ed25519.pub`, the Keychain item) are the maintainer's own key
 ([keys/README.md](../../keys/README.md)).
+
+**Changing your key.**
+
+- **With a card (the simple way):** build an update card with `--ota-pub NEW.pub`. A card write is not checked against
+  a key, and the image it writes carries only the new key.
+- **Over the network only:** build an image with `--ota-pub OLD.pub --ota-next-pub NEW.pub` (`build_firmware.sh`,
+  `assemble_from_kit.sh` or `compose.py`; `make-card.sh` has no `--ota-next-pub`). Sign it with the **old** key, the
+  only one the camera knows, and send it: the camera then accepts both keys. From the next image on, build with
+  `--ota-pub NEW.pub` alone and sign with the new key. The counter keeps going up across the change.
+
+If you lose the secret key, update the camera from a card.
 
 ## 11. The installer card
 

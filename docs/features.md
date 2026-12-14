@@ -89,4 +89,4 @@ network scripts, the hardware watchdog and two local helper programs (`cmdserver
 | `tools/hw_tests/openlsc_hwcheck.sh` | Read-only post-install check, run on the camera | hardware-validated |
 
 **Planned, not built yet:** a static browser page that builds the image from your backup and a signed kit, and
-signed official releases.
+official releases (published kits, signed with the project's kit key).

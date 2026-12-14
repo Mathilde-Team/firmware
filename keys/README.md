@@ -17,25 +17,37 @@ builder gives one (`--ota-pub FILE`): each owner uses their own key pair
 
 `allowed_signers` is an `ssh-keygen` allowed-signers file: principal `openlsc-release`,
 `namespaces="openlsc-release"`. `kit/verify_kit.sh` uses it when no `--allowed-signers FILE` is given. Its first line is
-the kit key in use. The second line is a standby key kept offline only, which replaces the main key if that key is
-lost or leaked.
+the kit key in use. The second line is a standby key, which replaces the main key if that key is lost or leaked.
 
-This file is only worth what your copy of the repository is worth. Compare its fingerprints with the ones published
-outside the repository (the project page and the signed release tags):
+This file is only worth what your copy of the repository is worth. Print the fingerprints of your copy:
 
     grep -v '^#' keys/allowed_signers | cut -d' ' -f3- | ssh-keygen -l -f -
+
+and compare them with these, read from a second place (this page on the project's site, not in your copy):
 
     256 SHA256:GjcMBWlkc/JN80YrfLp81AfkNdBm2U4xROULI5xWHS0 openlsc-release (ED25519)
     256 SHA256:6r/HShvtigAlly6/0RvI4iHTa7v12wyKnY6X2/es4vs openlsc-release-standby (ED25519)
 
-The secret half lives on the maintainer's PC: preferably a FIDO2 token (`ed25519-sk`, a touch per signature),
-otherwise a passphrase-protected file. Default path: `~/.config/openlsc/kit-signing` (mode 0600). It is never in this
-repository, in a kit or on a build host.
+Today the fingerprints are published only in this repository (here and in the main README), and no kit has been
+signed yet. Publishing them in a second place that the repository's host does not control is part of the first
+release ([roadmap](../specs/roadmap.md)).
+
+Rules for the secret halves, which the key owner keeps:
+
+- The kit key is on a FIDO2 token (`ed25519-sk`, a touch per signature) or in a passphrase-protected file. Default
+  path: `~/.config/openlsc/kit-signing` (mode 0600).
+- The standby key is passphrase-protected and stored offline, not on the PC that holds the kit key: one stolen PC must
+  not leak both.
+- Neither is ever in this repository, in a kit or on a build host.
 
 Generate (once, by the key owner; the standby key in the same way, then moved offline):
 
     ssh-keygen -t ed25519-sk -C openlsc-release -f ~/.config/openlsc/kit-signing   # or -t ed25519
     printf 'openlsc-release namespaces="openlsc-release" %s\n' "$(cut -d' ' -f1,2 ~/.config/openlsc/kit-signing.pub)"
+
+The `ssh-keygen` of macOS cannot make an `ed25519-sk` key (`No FIDO SecurityKeyProvider specified`): use the one of
+Homebrew's `openssh`, or `-t ed25519` with a passphrase. `ssh-keygen -p -f FILE` sets or changes the passphrase of a
+key file; its public half stays the same.
 
 Sign a kit after `kit/make_kit.sh`: `tools/release/sign_kit.sh [dist/kit]`. It writes `SHA256SUMS.sig`, then
 verifies the kit against this file and removes the signature if the check fails.

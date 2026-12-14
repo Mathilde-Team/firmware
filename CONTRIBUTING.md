@@ -14,6 +14,8 @@ Thank you for helping. OpenLSC is a small personal project: please keep changes 
 - vendor binaries, firmware images, dumps or backups of a camera;
 - scripts or configuration files extracted from the stock firmware, decompiler output;
 - captures of the stock firmware (`isp_blocks.bin`, `stock_audio.raw` and similar);
+- secret keys of any kind: a kit signing key, a network update key (the `.key` file of `openlsc-sign keygen`), a relay
+  or TLS private key. Only public halves belong in `keys/`;
 - third-party code without a compatible licence and an entry in
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md);
 - personal data in fixtures: use the documentation addresses of RFC 5737 (`192.0.2.x`, `198.51.100.x`,

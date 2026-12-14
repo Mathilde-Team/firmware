@@ -10,9 +10,9 @@ Status: this file is a list of gaps, not a promise or a schedule.
 
 | Pri | Gap | Detail |
 |---|---|---|
-| P0 | No published release | Signed official releases, a published installer card image and the browser builder page are planned, not built |
+| P0 | No published release | Official releases (published kits signed with the kit key), a published installer card image and the browser builder page are planned, not built. The kit key's fingerprints are published only in this repository; a second place outside it is part of the first release |
 | P1 | Owner keys by hand only | An image carries a network update key only when its builder passes `--ota-pub FILE`; the default is none, and the update is then by card only. An owner makes their key pair with `openlsc-sign keygen` and signs with `sign_image.sh` (`OPENLSC_RELEASE_PUB`, `OPENLSC_RELEASE_KEY`); no command does this for them, the indoor guide does not cover it, and an owner-key network update has not been recorded on a camera |
-| P1 | Release kit never flashed | No camera has been flashed from a kit built with `make_kit.sh`; installs use images built by `installer/make-card.sh` |
+| P1 | Release kit never signed or flashed | No kit has been signed with the project's kit key (`sign_kit.sh` is tested with throwaway keys only), and no camera has been flashed from a kit built with `make_kit.sh`; installs use images built by `installer/make-card.sh` |
 | P2 | Legacy aliases | For Akam installs: the `akam/` SD folder, `/etc/config/akam` (copied to `/etc/config/openlsc` once), `AKAM_MAINTENANCE` and `AKAM_FLASH_I_KNOW` still work, and a migrated camera keeps its MQTT topics and RTSP realm; the aliases are marked for removal at a later release (`tests/openlsc_migrate_test.sh`). The older camyn names are gone |
 
 ## 2. Safety and recovery

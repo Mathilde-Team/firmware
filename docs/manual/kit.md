@@ -2,8 +2,8 @@
 
 *Who needs this page: people who build or check a kit for the indoor camera.*
 
-No kit is published yet: signed official releases are **planned**. A kit is built from source with
-`kit/make_kit.sh` ([kit/README.md](../../kit/README.md)) and turned into an image with
+No kit is published yet: official releases (kits signed with the project's kit key) are **planned**. A kit is built
+from source with `kit/make_kit.sh` ([kit/README.md](../../kit/README.md)) and turned into an image with
 `tools/image/assemble_from_kit.sh` (below). This page explains what is inside and how the verification works.
 
 The kit lets you build an OpenLSC firmware image without installing a compiler,
@@ -75,7 +75,7 @@ malicious replacement on the same server. Compare the kit's sha256 with the one
 in the release notes of the firmware release (another channel):
 `--expect-sha256 <first 12 hex digits>` (at least 8). The signature is only worth what the
 copy of the repository and public key you hold is worth: compare `grep -v '^#' keys/allowed_signers | cut -d' ' -f3- | ssh-keygen -l -f -` with the
-fingerprints published outside the repository ([keys/README.md](../../keys/README.md)).
+fingerprints read from a second place ([keys/README.md](../../keys/README.md) says where they are published).
 
 ## Supported hardware
 

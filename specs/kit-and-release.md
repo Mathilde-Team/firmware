@@ -5,9 +5,10 @@ content. The user's PC combines the kit with the user's own backup to build the 
 its checksums and signature, how it is verified, how the image is assembled from it, image signing, and the size
 budgets.
 
-Status: **host-tested only**. No release is published yet; signed official releases and a release process are planned,
-not built. A kit built from a development tree is stamped `kit_grade=test`. The firmware version (`kit/firmware_version`)
-is recorded in every kit `MANIFEST.txt` and in the image.
+Status: **host-tested only**. No release is published and no kit has been signed with the project's kit key yet;
+official releases (published, signed kits) and a release process are planned, not built. A kit built from a development
+tree is stamped `kit_grade=test`. The firmware version (`kit/firmware_version`) is recorded in every kit `MANIFEST.txt`
+and in the image.
 
 ## 1. Kit contents
 
