@@ -79,8 +79,9 @@ macOS and other hosts is in `tools/ci/dev.Containerfile`.
 
 Kits are signed with the project's kit key. `kit/verify_kit.sh` checks a kit against `keys/allowed_signers` of your
 copy of this repository. The kit key's fingerprint is `SHA256:GjcMBWlkc/JN80YrfLp81AfkNdBm2U4xROULI5xWHS0` (standby
-key: `SHA256:6r/HShvtigAlly6/0RvI4iHTa7v12wyKnY6X2/es4vs`). [keys/README.md](keys/README.md) shows how to print the
-fingerprints of your copy, to compare them with these.
+key: `SHA256:6r/HShvtigAlly6/0RvI4iHTa7v12wyKnY6X2/es4vs`). The same fingerprints are published outside this
+repository at <https://stepanek.eu/openlsc/>; [keys/README.md](keys/README.md) shows how to print the ones of your
+copy, to compare.
 
 ## Risks
 

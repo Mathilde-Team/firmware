@@ -23,14 +23,13 @@ This file is only worth what your copy of the repository is worth. Print the fin
 
     grep -v '^#' keys/allowed_signers | cut -d' ' -f3- | ssh-keygen -l -f -
 
-and compare them with these, read from a second place (this page on the project's site, not in your copy):
+and compare them with the ones published at <https://stepanek.eu/openlsc/>, the maintainer's own site, which the
+repository's host does not control. Both must be:
 
     256 SHA256:GjcMBWlkc/JN80YrfLp81AfkNdBm2U4xROULI5xWHS0 openlsc-release (ED25519)
     256 SHA256:6r/HShvtigAlly6/0RvI4iHTa7v12wyKnY6X2/es4vs openlsc-release-standby (ED25519)
 
-Today the fingerprints are published only in this repository (here and in the main README), and no kit has been
-signed yet. Publishing them in a second place that the repository's host does not control is part of the first
-release ([roadmap](../specs/roadmap.md)).
+If your copy prints anything else, do not use it. No kit has been signed yet.
 
 Rules for the secret halves, which the key owner keeps:
 

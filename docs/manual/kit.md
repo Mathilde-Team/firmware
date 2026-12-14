@@ -75,7 +75,8 @@ malicious replacement on the same server. Compare the kit's sha256 with the one
 in the release notes of the firmware release (another channel):
 `--expect-sha256 <first 12 hex digits>` (at least 8). The signature is only worth what the
 copy of the repository and public key you hold is worth: compare `grep -v '^#' keys/allowed_signers | cut -d' ' -f3- | ssh-keygen -l -f -` with the
-fingerprints read from a second place ([keys/README.md](../../keys/README.md) says where they are published).
+fingerprints published outside the repository at <https://stepanek.eu/openlsc/>
+([keys/README.md](../../keys/README.md)).
 
 ## Supported hardware
 

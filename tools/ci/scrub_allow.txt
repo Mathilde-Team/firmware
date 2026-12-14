@@ -6,3 +6,5 @@ tools/ci/scrub.sh	^IDENTITIES=
 tests/*	PRIVATE KEY
 # The allow list's own rules quote what they accept.
 tools/ci/scrub_allow.txt	.
+# The maintainer's site publishes the kit key's fingerprints outside this repository; the docs point at that page.
+*	https://stepanek\.eu/openlsc/

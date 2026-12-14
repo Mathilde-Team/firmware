@@ -10,7 +10,8 @@ assistant, which OpenLSC no longer has), never published; they are kept as histo
 
 - Kit signing: `tools/release/sign_kit.sh` signs a kit's `SHA256SUMS` with the project's kit key and checks the result.
   `kit/verify_kit.sh` trusts `keys/allowed_signers` when no `--allowed-signers` is given. The kit key is separate from
-  the image key ([keys/README.md](keys/README.md)).
+  the image key ([keys/README.md](keys/README.md)). Its fingerprints are also published outside the repository, at
+  <https://stepanek.eu/openlsc/>.
 - `--ota-pub FILE` (and `--ota-next-pub FILE`) for `build_firmware.sh`, `assemble_from_kit.sh`, `installer/make-card.sh`
   (install, update) and `compose.py`: the builder's own network update key in the image. The secret key has the same
   format as the public one, so a file named `.key`, or readable by its owner only, is refused. `OPENLSC_OTA_PUB` names

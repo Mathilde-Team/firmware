@@ -1,5 +1,5 @@
 # OpenLSC kit signing keys (ssh-keygen allowed_signers). kit/verify_kit.sh trusts this file by default.
 # Line 1: the kit key in use. Line 2: the standby key, kept offline, for when the first is lost or leaked.
-# Compare the fingerprints with the published ones: grep -v '^#' keys/allowed_signers | cut -d' ' -f3- | ssh-keygen -l -f - (keys/README.md).
+# Compare the fingerprints with the ones at https://stepanek.eu/openlsc/: grep -v '^#' keys/allowed_signers | cut -d' ' -f3- | ssh-keygen -l -f - (keys/README.md).
 openlsc-release namespaces="openlsc-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMuYuEiys/24CZSN0qHcw9uL1Y9zaDlQjOlS5Ql2w4uL openlsc-release
 openlsc-release namespaces="openlsc-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAXUYUERLeA4LFM/GtQL7nDiq2oHYBQaqpHFwUVKFs4L openlsc-release-standby
