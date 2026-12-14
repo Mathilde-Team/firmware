@@ -132,7 +132,8 @@ SHA-256s of the one verified stock firmware.
 
 `tools/release/sign_image.sh --board av130|av100 --version V --counter N IN [OUT]` appends the ed25519 signature trailer
 (`firmware/verify/trailer.h`) to a padded indoor image or a solar `APP2.bin`, then checks the result with `openlsc-verify`
-against `OPENLSC_RELEASE_PUB` (default `keys/release-ed25519.pub`, the maintainer's key). A camera carries only the key
+against `OPENLSC_OTA_PUB` (default `keys/release-ed25519.pub`, the maintainer's key; the secret half: `OPENLSC_OTA_KEY`;
+`OPENLSC_RELEASE_PUB` and `OPENLSC_RELEASE_KEY` are the older names). A camera carries only the key
 its image was built with (`--ota-pub` of `build_firmware.sh`, `assemble_from_kit.sh`, `installer/make-card.sh` and
 `compose.py`): the owner's. Neither the kit nor a default build carries a key, and such an image refuses every network
 update. The builders refuse an `--ota-pub` file named `.key` or readable by its owner only (the secret key, which has

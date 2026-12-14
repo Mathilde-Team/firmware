@@ -19,6 +19,7 @@ for t in mksquashfs unsquashfs sha256sum; do
 done
 
 WORK=$(mktemp -d)
+unset OPENLSC_OTA_PUB OPENLSC_OTA_NEXT_PUB     # the caller's own key must not leak in
 # The repository tracks no symlink: build the fixture's lib/libfake.so link in a throw-away copy.
 FIXTURE=$WORK/app_fake
 cp -a "$FIXTURE_SRC" "$FIXTURE"

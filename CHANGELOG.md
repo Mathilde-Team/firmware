@@ -13,7 +13,9 @@ assistant, which OpenLSC no longer has), never published; they are kept as histo
   the image key ([keys/README.md](keys/README.md)).
 - `--ota-pub FILE` (and `--ota-next-pub FILE`) for `build_firmware.sh`, `assemble_from_kit.sh`, `installer/make-card.sh`
   (install, update) and `compose.py`: the builder's own network update key in the image. The secret key has the same
-  format as the public one, so a file named `.key`, or readable by its owner only, is refused.
+  format as the public one, so a file named `.key`, or readable by its owner only, is refused. `OPENLSC_OTA_PUB` names
+  the same file for `make-card.sh`, `build_firmware.sh` and `sign_image.sh` (with `OPENLSC_OTA_KEY` for the secret
+  half; `OPENLSC_RELEASE_PUB` and `OPENLSC_RELEASE_KEY` still work).
 
 ### Changed (security)
 

@@ -103,6 +103,7 @@ expect "sign refuses a bad secret" 1 "not 64 hex digits" -- sh -c "echo nothex |
 
 # tools/release/sign_image.sh with the key from a file (OPENLSC_RELEASE_KEY) and a test public key
 SI=$REPO/tools/release/sign_image.sh
+unset OPENLSC_OTA_PUB OPENLSC_OTA_KEY OPENLSC_RELEASE_PUB OPENLSC_RELEASE_KEY     # the caller's own keys must not leak in
 cp release.key k2.key && chmod 600 k2.key
 unsigned 4374528 solar2.raw
 expect "sign_image.sh signs and verifies" 0 "signed image: .*solar2.signed.raw" -- env OPENLSC_RELEASE_KEY=k2.key OPENLSC_RELEASE_PUB=release.pub HOME="$WORK" bash "$SI" --board av100 --version v34 --counter 2 solar2.raw
@@ -110,7 +111,12 @@ expect "sign_image.sh output verifies" 0 "^ok board=av100 version=v34 counter=2"
 expect "sign_image.sh refuses a key that is not the committed one" 1 "does not match" -- env OPENLSC_RELEASE_KEY=other.key OPENLSC_RELEASE_PUB=release.pub HOME="$WORK" bash "$SI" --board av100 --version v34 --counter 2 solar2.raw x.raw
 chmod 640 k2.key
 expect "sign_image.sh refuses a readable key file" 1 "readable by group" -- env OPENLSC_RELEASE_KEY=k2.key OPENLSC_RELEASE_PUB=release.pub HOME="$WORK" bash "$SI" --board av100 --version v34 --counter 2 solar2.raw x.raw
-expect "sign_image.sh without the public key" 1 "must be committed" -- env OPENLSC_RELEASE_KEY=release.key OPENLSC_RELEASE_PUB="$WORK/none.pub" HOME="$WORK" bash "$SI" --board av100 --version v34 --counter 2 solar2.raw x.raw
+expect "sign_image.sh without the public key" 1 "not found" -- env OPENLSC_RELEASE_KEY=release.key OPENLSC_RELEASE_PUB="$WORK/none.pub" HOME="$WORK" bash "$SI" --board av100 --version v34 --counter 2 solar2.raw x.raw
+chmod 600 k2.key
+# the names the image builders share (OPENLSC_OTA_PUB, OPENLSC_OTA_KEY); they win over the older names
+expect "sign_image.sh with OPENLSC_OTA_PUB and OPENLSC_OTA_KEY" 0 "signed image: .*solar3.signed.raw" -- env OPENLSC_OTA_KEY=k2.key OPENLSC_OTA_PUB=release.pub HOME="$WORK" bash "$SI" --board av100 --version v34 --counter 2 solar2.raw solar3.signed.raw
+expect "  the new names win over the older ones" 0 "signed image: .*solar4.signed.raw" -- env OPENLSC_OTA_KEY=k2.key OPENLSC_OTA_PUB=release.pub OPENLSC_RELEASE_KEY=other.key OPENLSC_RELEASE_PUB=other.pub HOME="$WORK" bash "$SI" --board av100 --version v34 --counter 2 solar2.raw solar4.signed.raw
+expect "  a public key with the wrong secret key names OPENLSC_OTA_KEY" 1 "set OPENLSC_OTA_KEY" -- env OPENLSC_OTA_KEY=other.key OPENLSC_OTA_PUB=release.pub HOME="$WORK" bash "$SI" --board av100 --version v34 --counter 2 solar2.raw x.raw
 check "nothing written on refusal" [ ! -e x.raw ]
 
 if grep -q "$SECRET" all.out; then ko "the secret key never appears in any output"; else ok "the secret key never appears in any output"; fi

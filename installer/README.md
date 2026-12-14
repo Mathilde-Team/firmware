@@ -57,7 +57,8 @@ Owners build every card with one command, all steps in containers (podman or doc
     installer/make-card.sh update BACKUP_DIR      # update card: OpenLSC built from the backup, written by the boot loader
 
 `install` and `update` take `--ota-pub FILE`: the owner's own network update public key, built into the firmware
-([build, section 10](../docs/manual/build.md#10-sign-the-image)). Without it the firmware takes no network update, only
+([build, section 10](../docs/manual/build.md#10-sign-the-image)); `OPENLSC_OTA_PUB=FILE` in the environment does the
+same. Without it the firmware takes no network update, only
 update cards, and the command's last line says so (`Network updates: off`).
 
 It builds the `openlsc-dev` image from `tools/ci/dev.Containerfile` when it is missing, builds the firmware inside the

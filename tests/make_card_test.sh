@@ -80,6 +80,7 @@ BK=$W/backups/indoor-0200005e1002
 mkbackup "$BK"
 
 # mc NAME [args]: run make-card.sh with the stub first on PATH; output in $W/NAME.out, status in RC
+unset OPENLSC_OTA_PUB     # the caller's own key must not leak in
 mc() {
     local n=$1
     shift
@@ -223,6 +224,14 @@ check "  a key file only its owner can read: status 2 (mode alone)" bash -c "[ $
 cp "$W/own.pub" "$W/loud.key"; chmod 644 "$W/loud.key"
 mc k8 install "$BK" --ota-pub "$W/loud.key"
 check "  a key file named .key: status 2 (name alone)" bash -c "[ $RC = 2 ] && grep -q 'looks like the SECRET key' '$W/k8.out'"
+rm -f "$W/state/ota.seen"
+OPENLSC_OTA_PUB="$W/own.pub" mc k9 update "$BK"
+check "OPENLSC_OTA_PUB is --ota-pub: the build saw the key" bash -c "[ $RC = 0 ] && cmp -s '$W/state/ota.seen' '$W/own.pub' && grep -q 'Network updates: accepted' '$W/k9.out'"
+printf '%064d\n' 9 | tr 0 e >"$W/flag.pub"
+OPENLSC_OTA_PUB="$W/own.pub" mc k10 update "$BK" --ota-pub "$W/flag.pub"
+check "  --ota-pub wins over it" bash -c "[ $RC = 0 ] && cmp -s '$W/state/ota.seen' '$W/flag.pub'"
+OPENLSC_OTA_PUB="$W/own.pub" mc k11 restore "$BK"
+check "  restore ignores it" bash -c "[ $RC = 0 ] && ! grep -q -- '--ota-pub' '$FAKE_LOG' && ! grep -q 'Network updates' '$W/k11.out'"
 mc k4 install "$BK" --ota-pub "$W/nope.pub"
 check "--ota-pub with a missing file: status 2" bash -c "[ $RC = 2 ] && grep -q 'was not found' '$W/k4.out'"
 mc k5 restore "$BK" --ota-pub "$W/own.pub"

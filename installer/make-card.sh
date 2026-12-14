@@ -23,6 +23,8 @@
 #                                     firmware. Without it the camera takes no network update, only update cards.
 #                                     A file named .key, or one only you can read, is refused as the secret key.
 # Environment:
+#   OPENLSC_OTA_PUB      the same as --ota-pub FILE (install, update): set it once, so that an update card does not
+#                        leave the key out by mistake. --ota-pub wins. sign_image.sh reads it too.
 #   CONTAINER            podman or docker (default: podman when installed, else docker)
 #   OPENLSC_DEV_IMAGE    the build image (default openlsc-dev, built from tools/ci/dev.Containerfile when missing)
 #   OPENLSC_TEST_INDOOR_STOCK  tests only: a file accepted as one more stock APP (tests/make_card_test.sh)
@@ -57,6 +59,7 @@ usage() {
 [ $# -ge 1 ] || usage
 KIND=$1; shift
 BACKUP=; UNTESTED=; OTA_PUB=
+case $KIND in install | update) OTA_PUB=${OPENLSC_OTA_PUB:-} ;; esac
 case $KIND in
   backup) [ $# -eq 0 ] || usage ;;
   install | restore | update)

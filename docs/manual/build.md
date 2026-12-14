@@ -298,11 +298,14 @@ Give the `.pub` file. The two files look the same (64 hex digits each), so the b
 in `.key` or that only its owner can read, which is how `keygen` makes the secret key: it would otherwise end up in
 the image and in the build report.
 
+`make-card.sh`, `build_firmware.sh` and `sign_image.sh` also read the public key's path from `OPENLSC_OTA_PUB`. Set it
+in your shell profile, and an update card built later cannot leave the key out by mistake.
+
 Then sign each image you send over the network with the same key. Signing is a separate step: the build never reads
 the secret key, so you can sign on another computer:
 
 ```bash
-export OPENLSC_RELEASE_PUB=~/.config/openlsc/my-ota.pub OPENLSC_RELEASE_KEY=~/.config/openlsc/my-ota.key
+export OPENLSC_OTA_PUB=~/.config/openlsc/my-ota.pub OPENLSC_OTA_KEY=~/.config/openlsc/my-ota.key
 tools/release/sign_image.sh --board av130 --version 0.1.0 --counter 1 ~/openlsc-work/out/ak_rtsp_firmware_YYYYMMDD_HHMMSS.squashfs
 tools/release/sign_image.sh --board av100 --version 0.1.0 --counter 1 build/av100/app2-candidate/APP2.bin
 ```

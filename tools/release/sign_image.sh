@@ -7,15 +7,19 @@
 # IN is the padded image from build_firmware.sh (indoor, av130) or compose.py's APP2.bin (solar, av100); its last
 # 4096 bytes must still be erased. OUT defaults to IN with .signed before the extension.
 #
+# The key pair is the owner's own (docs/manual/build.md, section 10):
+#   OPENLSC_OTA_PUB=FILE           the public key the cameras carry (--ota-pub of the image builders, which read the
+#                                  same variable). Default: keys/release-ed25519.pub, the maintainer's own key.
+#   OPENLSC_OTA_KEY=FILE           its secret half
+# (OPENLSC_RELEASE_PUB and OPENLSC_RELEASE_KEY are the older names of the two and still work.)
 # The secret key comes from, in order:
-#   OPENLSC_RELEASE_KEY=FILE       a 0600 file holding the 64-hex-digit seed
+#   OPENLSC_OTA_KEY=FILE           a 0600 file holding the 64-hex-digit seed
 #   ~/.config/openlsc/release-ed25519.key, when it exists
 #   the macOS Keychain item "openlsc-release-ed25519" (security find-generic-password -s openlsc-release-ed25519 -w)
 #   for a key made under the Akam names: ~/.config/akam/release-ed25519.key, then the Keychain item
 #   "akam-release-ed25519" (the same key; rename them at leisure)
 # It is piped to openlsc-sign on stdin, never put on a command line or printed. The signed image is then checked
-# with openlsc-verify against keys/release-ed25519.pub (the maintainer's key; an owner sets OPENLSC_RELEASE_PUB and OPENLSC_RELEASE_KEY to their own), so a mismatched key cannot
-# produce an image the cameras would refuse.
+# with openlsc-verify against the public key, so a mismatched key cannot produce an image the cameras would refuse.
 #
 # --counter is the release counter: it must go up with every release of a board (cameras refuse a lower one).
 # New key pair (run by the key owner, once):  make -C firmware/verify host
@@ -23,7 +27,8 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 SRC=$ROOT/firmware/verify
-PUB=${OPENLSC_RELEASE_PUB:-$ROOT/keys/release-ed25519.pub}
+PUB=${OPENLSC_OTA_PUB:-${OPENLSC_RELEASE_PUB:-$ROOT/keys/release-ed25519.pub}}
+KEYENV=${OPENLSC_OTA_KEY:-${OPENLSC_RELEASE_KEY:-}}
 die() { echo "sign_image: $*" >&2; exit 1; }
 
 BOARD='' VERSION='' COUNTER='' IN='' OUT=''
@@ -40,7 +45,7 @@ if [ -z "$BOARD" ] || [ -z "$VERSION" ] || [ -z "$COUNTER" ] || [ -z "$IN" ]; th
     die "usage: sign_image.sh --board av130|av100 --version V --counter N IN [OUT]"
 fi
 [ -f "$IN" ] || die "$IN: no such file"
-[ -f "$PUB" ] || die "$PUB missing: the release public key must be committed before signing"
+[ -f "$PUB" ] || die "$PUB not found: the public key the signed image is checked against (OPENLSC_OTA_PUB)"
 if [ -z "$OUT" ]; then
     case $IN in *.*) OUT=${IN%.*}.signed.${IN##*.} ;; *) OUT=$IN.signed ;; esac
 fi
@@ -50,12 +55,12 @@ BIN=$(mktemp -d)
 trap 'rm -rf "$BIN"' EXIT
 make -s -C "$SRC" host HOSTOUT="$BIN/" >/dev/null || die "cannot build openlsc-sign (make -C firmware/verify host)"
 
-KEYFILE=${OPENLSC_RELEASE_KEY:-$HOME/.config/openlsc/release-ed25519.key}
+KEYFILE=${KEYENV:-$HOME/.config/openlsc/release-ed25519.key}
 # the key file of an Akam-era setup, when there is no OpenLSC one
-[ -n "${OPENLSC_RELEASE_KEY:-}" ] || [ -f "$KEYFILE" ] || [ ! -f "$HOME/.config/akam/release-ed25519.key" ] ||
+[ -n "$KEYENV" ] || [ -f "$KEYFILE" ] || [ ! -f "$HOME/.config/akam/release-ed25519.key" ] ||
     KEYFILE=$HOME/.config/akam/release-ed25519.key
 key_stream() {
-    if [ -n "${OPENLSC_RELEASE_KEY:-}" ] || [ -f "$KEYFILE" ]; then cat -- "$KEYFILE"
+    if [ -n "$KEYENV" ] || [ -f "$KEYFILE" ]; then cat -- "$KEYFILE"
     elif command -v security >/dev/null; then
         security find-generic-password -s openlsc-release-ed25519 -w 2>/dev/null ||
             security find-generic-password -s akam-release-ed25519 -w     # the Akam-era Keychain item
@@ -68,7 +73,7 @@ if [ -f "$KEYFILE" ]; then
     esac
 fi
 [ "$(key_stream | "$BIN/openlsc-sign" pub -)" = "$(head -c 64 "$PUB")" ] ||
-    die "the release key does not match $PUB (or could not be read)"
+    die "the secret key does not match $PUB (or could not be read): set OPENLSC_OTA_KEY to the secret half of that public key"
 key_stream | "$BIN/openlsc-sign" sign --board "$BOARD" --version "$VERSION" --counter "$COUNTER" --key - "$IN" "$OUT"
 "$BIN/openlsc-verify-host" --board "$BOARD" --pub "$PUB" "$OUT" || { rm -f "$OUT"; die "the signed image does not verify; removed"; }
 echo "signed image: $OUT"

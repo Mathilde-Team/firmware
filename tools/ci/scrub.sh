@@ -80,6 +80,11 @@ while IFS= read -r hit; do
     allowed "${hit%%:*}" "${hit#*:}" || finding "tree: private key material: $hit"
 done < <(git grep -I -n -E -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' -- . 2>/dev/null)
 
+# secret key files by name: an OpenLSC image key is 64 hex digits, which no content check tells from a public key
+while IFS= read -r f; do
+    allowed "$f" 'secret key file' || finding "tree: secret key file (by its name): $f"
+done < <(git ls-files | grep -E '(\.key$|(^|/)kit-signing[^/]*$)' | grep -v '\.pub$')
+
 # --- history ----------------------------------------------------------------------------------------------------
 if [ "$HISTORY" = 1 ]; then
     git rev-parse -q --verify "$BASE^{commit}" >/dev/null || { echo "scrub: SCRUB_BASE $BASE not found" >&2; exit 2; }

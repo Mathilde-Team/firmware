@@ -87,9 +87,12 @@ Thumbs.db
 # *.squashfs rules above (keep this negation last).
 !/tests/fixtures/**
 
-# openlsc_verify build outputs; release secret keys never belong in the tree
+# openlsc_verify build outputs; secret keys never belong in the tree (image keys: *.key; the kit key: kit-signing)
 /firmware/verify/openlsc-verify
 /firmware/verify/openlsc-sign
 /firmware/verify/openlsc-verify-host
 *release-ed25519.key*
+*.key
+kit-signing*
+!kit-signing*.pub
 __pycache__/
