@@ -149,9 +149,11 @@ jobs:
         with:
           fetch-depth: 0
       # The private term list is the repository secret SCRUB_PATTERNS (absent on pull requests from forks, where
-      # only the generic checks run); a push without it fails.
+      # only the generic checks run); a push without it fails. On a pull request the history ends at the pull
+      # request's head, not at the merge commit GitHub makes for the run (it never lands; tools/ci/scrub.sh).
       - env:
           SCRUB_PATTERNS: ${{ secrets.SCRUB_PATTERNS }}
+          SCRUB_HEAD: ${{ github.event.pull_request.head.sha || 'HEAD' }}
           REQUIRE: ${{ github.event_name == 'push' && '--require-terms' || '' }}
         run: bash tools/ci/scrub.sh --history $REQUIRE
 

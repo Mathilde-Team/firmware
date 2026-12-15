@@ -3,7 +3,8 @@
 # in the history this project added on top of upstream akam-fw.
 #
 #   tools/ci/scrub.sh            check the tracked tree (fast; part of local_check.sh lint)
-#   tools/ci/scrub.sh --history  also check every commit in SCRUB_BASE..HEAD: added lines, messages, identities, blobs
+#   tools/ci/scrub.sh --history  also check every commit in SCRUB_BASE..SCRUB_HEAD: added lines, messages, identities,
+#                                blobs
 #
 #   --require-terms              fail (exit 2) when no private term list is available (CI on pushes)
 #
@@ -14,13 +15,16 @@
 # checks run: binaries, private keys and commit identities. Never print the list.
 #
 # SCRUB_BASE defaults to the upstream akam-fw 0.1.0 release commit (3f9debd): the history before it is the
-# upstream project's, already public. Allowed exceptions live in tools/ci/scrub_allow.txt ("path-glob<TAB>regex": a hit
+# upstream project's, already public. SCRUB_HEAD defaults to HEAD. On a pull request CI sets it to the pull request's
+# own head: HEAD there is the merge commit GitHub makes only for the test run (refs/pull/N/merge), which never lands
+# and carries the opener's account address as its identity. Allowed exceptions live in tools/ci/scrub_allow.txt ("path-glob<TAB>regex": a hit
 # in a file matching path-glob whose line matches regex is accepted). Exit 0 clean, 1 findings, 2 usage.
 set -uo pipefail
 
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "scrub: not in a git work tree" >&2; exit 2; }
 cd "$ROOT" || exit 2
 BASE=${SCRUB_BASE:-3f9debd}
+HEAD_REF=${SCRUB_HEAD:-HEAD}
 ALLOW=${SCRUB_ALLOW:-tools/ci/scrub_allow.txt}
 HISTORY=0
 REQUIRE=0
@@ -88,7 +92,8 @@ done < <(git ls-files | grep -E '(\.key$|(^|/)kit-signing[^/]*$)' | grep -v '\.p
 # --- history ----------------------------------------------------------------------------------------------------
 if [ "$HISTORY" = 1 ]; then
     git rev-parse -q --verify "$BASE^{commit}" >/dev/null || { echo "scrub: SCRUB_BASE $BASE not found" >&2; exit 2; }
-    for c in $(git rev-list "$BASE"..HEAD); do
+    git rev-parse -q --verify "$HEAD_REF^{commit}" >/dev/null || { echo "scrub: SCRUB_HEAD $HEAD_REF not found" >&2; exit 2; }
+    for c in $(git rev-list "$BASE".."$HEAD_REF"); do
         short=$(git rev-parse --short "$c")
         for who in "$(git log -1 --format='%an <%ae>' "$c")" "$(git log -1 --format='%cn <%ce>' "$c")"; do
             printf '%s\n' "$who" | grep -qE "$IDENTITIES" || finding "history $short: identity not allowed: $who"
@@ -112,7 +117,7 @@ if [ "$HISTORY" = 1 ]; then
         done < <(git show --format= --no-renames -U0 "$c" 2>/dev/null)
     done
     # every blob the range introduced: binaries and private keys
-    git rev-list --objects "$BASE"..HEAD | while read -r obj path; do
+    git rev-list --objects "$BASE".."$HEAD_REF" | while read -r obj path; do
         [ -n "$path" ] || continue
         [ "$(git cat-file -t "$obj")" = blob ] || continue
         magic=$(git cat-file -p "$obj" | head -c 4 | od -An -tx1 | tr -d ' \n')
@@ -127,6 +132,6 @@ if [ "$HISTORY" = 1 ]; then
 fi
 
 if [ "$fail" = 0 ]; then
-    echo "scrub: clean ($([ "$HISTORY" = 1 ] && echo "tree + history $BASE..HEAD" || echo tree)$([ "$PATTERN" = 'a^' ] && echo ", no term list"))"
+    echo "scrub: clean ($([ "$HISTORY" = 1 ] && echo "tree + history $BASE..$HEAD_REF" || echo tree)$([ "$PATTERN" = 'a^' ] && echo ", no term list"))"
 fi
 exit "$fail"
