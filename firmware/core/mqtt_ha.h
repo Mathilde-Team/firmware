@@ -19,7 +19,7 @@
 #include <stdint.h>
 
 #ifdef AK_BOARD_AV100
-#define MQTT_HA_MAX_ENT 38          /* + the battery camera's power and orientation entities */
+#define MQTT_HA_MAX_ENT 45          /* + the battery camera's power, orientation and pan/tilt entities */
 #else
 #define MQTT_HA_MAX_ENT 24
 #endif
